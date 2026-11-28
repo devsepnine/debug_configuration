@@ -255,10 +255,13 @@ pub enum Message {
     SettingsMcpPermissionChanged(McpPermission),
     /// 설정: MCP 응답에 환경변수 값 노출 토글
     SettingsToggleMcpExposeEnv(bool),
+    SettingsToggleMcpConnectionGuide,
     /// 설정: MCP Bearer 토큰을 클립보드로 복사
     SettingsCopyMcpToken,
     /// 설정: `claude mcp add` 등록 명령을 클립보드로 복사
-    SettingsCopyMcpCommand,
+    SettingsCopyClaudeMcpCommand,
+    /// 설정: `codex mcp add` 등록 명령을 클립보드로 복사
+    SettingsCopyCodexMcpCommand,
     /// 설정: MCP Bearer 토큰 재발급 (기존 토큰은 즉시 무효)
     SettingsRegenerateMcpToken,
 
@@ -338,6 +341,8 @@ pub enum Message {
     StopSession(Uuid),
     /// 세션 종료 및 제거 (`session_id`)
     RemoveSession(Uuid),
+    /// 종료된 모든 세션 제거
+    RemoveEndedSessions,
     /// 세션을 현재 워크스페이스에서 열기/focus (`session_id`)
     OpenSessionInWorkspace(Uuid),
     /// 세션 리스트 항목 hover 상태 변경 (표시용 인덱스)

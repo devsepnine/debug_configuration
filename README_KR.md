@@ -239,6 +239,7 @@ open /Applications/RunConfigManager.app
 - **세션 열기**: 좌측 세션 리스트에서 세션을 클릭해 선택한 워크스페이스에 열기
 - **세션 숨김**: Pane의 닫기 버튼으로 실행 중인 세션은 유지한 채 워크스페이스에서만 제거
 - **세션 중지/제거**: 세션 리스트 액션 버튼으로 중지 또는 제거
+- **종료 세션 일괄 제거**: Sessions 헤더의 휴지통 버튼으로 종료된 세션을 모두 제거
 - **Pane 이동**: Pane 헤더를 드래그하여 재배치
 - **Pane 크기 조정**: Pane 경계를 드래그하여 리사이징
 - **Pane 최대화**: 워크스페이스에 Pane이 2개 이상일 때 최대화 버튼 사용
@@ -254,14 +255,31 @@ open /Applications/RunConfigManager.app
 
 기본값은 꺼짐 · 읽기 전용이다 — 직접 켤 때까지 리스너가 뜨지 않는다.
 
-1. `Settings` → `AI (MCP)` → `Enable local MCP server`, `Permission` 단계 선택, `OK`
-2. `Register with Claude Code` 행의 복사 아이콘(실제 토큰이 박힌다 — 화면에 보이는 것은
-   마스킹)으로 명령을 복사해 실행한다:
+1. `Settings` → `AI (MCP)` → `Enable local MCP server`, `Permission` 단계 선택, `Apply`.
+2. `Client connection guide`를 펼치고 사용하는 클라이언트의 등록 명령을 복사해 실행한다.
+   두 명령 모두 실제 토큰을 포함한다. Codex 명령은 서버 등록과 인증 헤더 저장을 함께 수행한다.
+
+Claude Code:
 
 ```bash
-claude mcp add --transport http runconfig http://127.0.0.1:47355/mcp \
+claude mcp add --transport http rundebugconfig http://127.0.0.1:47355/mcp \
   -H "Authorization: Bearer <token>"
 ```
+
+macOS / Linux의 zsh 또는 bash에서 Codex 등록:
+
+```bash
+codex mcp add rundebugconfig --url http://127.0.0.1:47355/mcp &&
+printf '\n%s\n%s\n' '[mcp_servers.rundebugconfig.http_headers]' \
+  'Authorization = "Bearer <token>"' >> "${CODEX_HOME:-$HOME/.codex}/config.toml"
+```
+
+화면에서는 토큰이 가려지고, 복사한 명령에는 실제 값이 들어간다. Windows에서는 PowerShell
+명령이 복사된다. 등록 후 Codex를 재시작하고 `/mcp`에서 `rundebugconfig`를 확인한다.
+토큰은 `~/.codex/config.toml`에 평문으로 저장된다. `CODEX_HOME`이 있으면 그 경로를 쓴다.
+새 터미널에서 토큰 환경변수를 설정할 필요가 없다. 다른 설정은 유지하고 `rundebugconfig`
+항목만 교체한다. 포트 변경이나 토큰 재발급 후에는 갱신된 명령을 다시 복사해 실행한다.
+자세한 절차는 [연결 안내](docs/MCP.md#클라이언트-등록)를 참고한다.
 
 | 단계 | 툴 |
 |---|---|
@@ -270,7 +288,7 @@ claude mcp add --transport http runconfig http://127.0.0.1:47355/mcp \
 | `Edit` | + 구성 생성·수정·삭제 |
 
 - 루프백 전용(`127.0.0.1`), Bearer 토큰 필수, 루프백이 아닌 `Origin`은 거부
-- 토큰은 `~/.run_config_mcp_token`에 있고(unix `0600`) 설정 파일에는 들어가지 않는다.
+- 서버 토큰은 `~/.run_config_mcp_token`에 있고(unix `0600`) 앱 설정 파일에는 들어가지 않는다.
   Windows는 사용자 프로필 디렉터리 ACL에 의존한다
 - 등록 명령을 터미널에 붙이면 토큰이 셸 히스토리에 남는다 — 그 줄을 지우거나, 등록 후
   `Token` 행의 재생성 아이콘으로 무효화한다

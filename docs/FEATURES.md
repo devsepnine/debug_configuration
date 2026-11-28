@@ -80,7 +80,7 @@ Aliases are inferred, not grepped.
 | JAVA_HOME | `run-env-banner` |
 | JAVA_TOOL_OPTIONS `(ambiguous)` | `run-env-banner`, `type-spring-boot` |
 | VM 옵션, VM options | `type-spring-boot`, `type-kotlin` |
-| 정지, 중지, 세션 삭제, 경과 시간, 상태 배지 | `session-list` |
+| 정지, 중지, 세션 삭제, 종료 세션 한꺼번에 제거, 경과 시간, 상태 배지 | `session-list` |
 | 재실행, rerun, 실패한 것만, 모두 중지 | `session-rerun-bulk` |
 | 색이 깨져, 복사가 안 돼, 링크 클릭, 화면이 튐, 로그가 멈춤 | `terminal-output` |
 | 최대 줄 수, 로그 잘림, max output lines `(ambiguous)` | `terminal-output`, `settings-run-defaults` |
@@ -108,7 +108,7 @@ Aliases are inferred, not grepped.
 | MCP 서버가 안 켜져, Starting에서 멈춤, port in use, 포트 | `mcp-server-lifecycle` |
 | 401, Missing or invalid bearer token, Origin not allowed `(ambiguous)` | `mcp-http-auth`, `mcp-token` |
 | 클라이언트가 응답을 거부, resultType, protocol version | `mcp-http-auth` |
-| 토큰 복사, 재발급, claude mcp add 명령 | `mcp-token` |
+| 토큰 복사, 재발급, claude mcp add 명령, codex mcp add 명령 | `mcp-token` |
 | 툴이 안 보여, tool not found, Denied | `mcp-permission-tiers` |
 | 환경변수 값이 <hidden>, 값 노출 `(ambiguous)` | `mcp-read-configurations`, `mcp-read-session-output`, `mcp-edit-configurations` |
 | 세션 로그 읽기, 출력 검색 | `mcp-read-session-output` |
@@ -163,7 +163,7 @@ Entries live in one file per screen under `docs/features/`.
 | `run-configuration` | 구성을 실행해 새 세션을 만들고 PTY로 프로세스를 띄운다 | [`docs/features/sessions.md`](features/sessions.md) |
 | `run-working-dir-check` | 실행 전 작업 디렉터리 존재 여부를 검사해 잘못된 cwd 실행을 막는다 | [`docs/features/sessions.md`](features/sessions.md) |
 | `run-env-banner` | 실행 배너(구성명·타입·cwd·명령)와 "Environment:" 줄, JAVA_HOME/JAVA_TOOL_OPTIONS 병합 | [`docs/features/sessions.md`](features/sessions.md) |
-| `session-list` | 좌측 세션 목록(상태 점·배지·경과시간), 개별 정지/제거, 클릭으로 워크스페이스에 열기 | [`docs/features/sessions.md`](features/sessions.md) |
+| `session-list` | 좌측 세션 목록, 개별 정지·제거, 종료 세션 일괄 제거, 워크스페이스 열기 | [`docs/features/sessions.md`](features/sessions.md) |
 | `session-rerun-bulk` | 세션 재실행(개별)과 전체 재실행 / 실패만 재실행 / 전체 정지 | [`docs/features/sessions.md`](features/sessions.md) |
 | `terminal-output` | 세션 출력 렌더링(ANSI 색, 줄바꿈, 스크롤바, URL 클릭, 선택·복사)과 출력 버퍼 상한 | [`docs/features/sessions.md`](features/sessions.md) |
 | `terminal-auto-scroll` | 새 출력 따라가기(자동 스크롤) 토글과 스크롤 시 자동 해제 | [`docs/features/sessions.md`](features/sessions.md) |
@@ -187,7 +187,7 @@ Entries live in one file per screen under `docs/features/`.
 | `toolbar` | Configurations 목록 상단 아이콘 툴바 (Add / Import / Export / Save / Settings) | [`docs/features/app.md`](features/app.md) |
 | `mcp-server-lifecycle` | 로컬 MCP 서버 켜기·포트 설정·리스너 상태 표시 | [`docs/features/mcp.md`](features/mcp.md) |
 | `mcp-http-auth` | HTTP 엔드포인트 `POST /mcp`의 Origin·Bearer·본문 상한·프로토콜 버전 검사 | [`docs/features/mcp.md`](features/mcp.md) |
-| `mcp-token` | Bearer 토큰 생성·복사·재발급과 `claude mcp add` 명령 복사 | [`docs/features/mcp.md`](features/mcp.md) |
+| `mcp-token` | Bearer 토큰 생성·복사·재발급과 Claude Code·Codex 등록 명령 복사 | [`docs/features/mcp.md`](features/mcp.md) |
 | `mcp-permission-tiers` | 권한 단계(Read only / Execute / Edit)와 `tools/list` 필터·호출 시점 재검사 | [`docs/features/mcp.md`](features/mcp.md) |
 | `mcp-read-configurations` | `list_configurations`·`get_configuration`과 환경변수 값 마스킹 토글 | [`docs/features/mcp.md`](features/mcp.md) |
 | `mcp-read-session-output` | `list_sessions`·`read_session_output`·`search_session_output`과 env 배너 마스킹 | [`docs/features/mcp.md`](features/mcp.md) |
