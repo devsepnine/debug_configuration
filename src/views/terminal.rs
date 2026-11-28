@@ -11,9 +11,6 @@ use std::collections::{HashMap, HashSet};
 use unicode_width::UnicodeWidthChar;
 use uuid::Uuid;
 
-/// D2 Coding 폰트 사용
-const FONT: iced::Font = crate::D2CODING;
-
 // ============================================================================
 // Constants
 // ============================================================================
@@ -34,8 +31,7 @@ const HORIZONTAL_PADDING: f32 = 10.0;
 /// 실행 중인 pane과 한눈에 구분될 만큼만 살짝 어둡게 한다.
 const ENDED_SESSION_DIM_ALPHA: f32 = 0.15;
 
-/// D2 Coding 12pt 기준 실제 문자 너비 (픽셀)
-/// 런타임에 ttf-parser로 정확히 계산됨
+/// 터미널 글자 크기에서의 셀 너비(픽셀).
 fn get_char_width() -> f32 {
     // 간단한 캐싱: 한 번 계산된 값 재사용
     use std::sync::OnceLock;
@@ -790,7 +786,6 @@ impl<'a> canvas::Program<Message> for TerminalCanvas<'a> {
     ) -> Vec<canvas::Geometry> {
         let mut frame = canvas::Frame::new(renderer, bounds.size());
 
-        // D2 Coding 폰트의 정확한 문자 너비 계산
         let char_width = crate::utils::monospace_char_width(FONT_SIZE);
 
         let available_width = bounds.width - (HORIZONTAL_PADDING * 2.0);
@@ -1939,40 +1934,34 @@ impl<'a> TerminalCanvas<'a> {
             y_aligned + HORIZONTAL_PADDING,
         );
 
-        Self::fill_terminal_text(frame, text, text_position, text_color, color_segment.bold);
+        let font = iced::Font {
+            weight: if color_segment.bold {
+                iced::font::Weight::Bold
+            } else {
+                iced::font::Weight::Normal
+            },
+            style: if color_segment.italic {
+                iced::font::Style::Italic
+            } else {
+                iced::font::Style::Normal
+            },
+            ..crate::UI_FONT
+        };
+        frame.fill_text(canvas::Text {
+            content: text.to_owned(),
+            position: text_position,
+            color: text_color,
+            size: FONT_SIZE.into(),
+            font,
+            line_height: iced::widget::text::LineHeight::Absolute(LINE_HEIGHT.into()),
+            ..canvas::Text::default()
+        });
 
         if color_segment.underline {
             Self::draw_underline(frame, text, text_color, y_aligned, x_offset, char_width);
         }
 
         Self::line_display_width_f32(text) * char_width
-    }
-
-    fn fill_terminal_text(
-        frame: &mut canvas::Frame,
-        text: &str,
-        position: Point,
-        color: Color,
-        is_bold: bool,
-    ) {
-        let base_text = canvas::Text {
-            content: text.to_string(),
-            position,
-            color,
-            size: FONT_SIZE.into(),
-            font: FONT,
-            line_height: iced::widget::text::LineHeight::Absolute(LINE_HEIGHT.into()),
-            ..canvas::Text::default()
-        };
-
-        frame.fill_text(base_text.clone());
-
-        if is_bold {
-            frame.fill_text(canvas::Text {
-                position: Point::new(position.x + 0.5, position.y),
-                ..base_text
-            });
-        }
     }
 
     fn draw_underline(

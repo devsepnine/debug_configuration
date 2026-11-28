@@ -21,7 +21,7 @@ use iced::{
 use std::fmt::Display;
 use uuid::Uuid;
 
-const FIELD_LABEL_WIDTH: f32 = 116.0;
+const FIELD_LABEL_WIDTH: f32 = 136.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EditorLoadingState {
@@ -1071,7 +1071,7 @@ fn mcp_token_row(masked_token: Option<String>) -> Element<'static, Message> {
         None => (String::from("Not created yet"), None, None),
     };
     let controls = row![
-        text(label).size(12).font(iced::Font::MONOSPACE),
+        text(label).size(12).font(crate::UI_FONT),
         icon_button(ICON_COPY, copy),
         icon_button(ICON_REFRESH, regenerate),
     ]
@@ -1158,7 +1158,7 @@ fn mcp_command_box(command: String) -> Element<'static, Message> {
     container(
         text(command)
             .size(11)
-            .font(iced::Font::MONOSPACE)
+            .font(crate::UI_FONT)
             .style(glass::muted),
     )
     .padding(8)
@@ -1948,7 +1948,7 @@ fn view_script_text_fields(script_editor: &text_editor::Content) -> Element<'_, 
         .placeholder("Enter script here...")
         .size(14)
         .padding([7, 10])
-        .font(crate::D2CODING)
+        .font(crate::UI_FONT)
         .min_height(90)
         .max_height(340)
         .style(script_input_style)

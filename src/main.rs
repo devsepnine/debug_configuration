@@ -43,11 +43,9 @@ fn restore_window_geometry(settings: &services::AppSettings) -> (Size, window::P
     (size, position)
 }
 
-/// D2 Coding 폰트 임베드
-pub(crate) const D2CODING_FONT: &[u8] = include_bytes!("../fonts/D2Coding.ttf");
-
-/// D2 Coding 폰트 정의
-pub const D2CODING: Font = Font::with_name("D2Coding");
+pub(crate) const UI_FONT: Font = Font::with_name("JetBrainsMonoHangul Nerd Font Mono");
+pub(crate) const UI_FONT_BYTES: &[u8] =
+    include_bytes!("../fonts/JetBrainsMonoHangulNerdFontMono.ttc");
 
 /// macOS 앱 번들 식별자(알림 귀속에 사용). 이 상수가 SSOT이며, `build_macos_app.sh`가
 /// Info.plist의 `CFBundleIdentifier`를 여기서 파생시키므로 두 값은 항상 일치한다.
@@ -55,7 +53,16 @@ pub const D2CODING: Font = Font::with_name("D2Coding");
 const MACOS_BUNDLE_ID: &str = "dev.runconfigmanager.app";
 
 /// 애플리케이션 진입점
-fn main() -> iced::Result {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args_os().skip(1).eq(["--font-licenses"]) {
+        use std::io::Write;
+
+        let mut stdout = std::io::stdout().lock();
+        stdout.write_all(include_bytes!("../fonts/FONT-LICENSES.txt"))?;
+        stdout.flush()?;
+        return Ok(());
+    }
+
     // 시그널 핸들러 등록: Ctrl+C, SIGINT, SIGTERM 캐치
     // std::process::exit(0)는 Drop을 실행하지 않으므로(스택 unwind 없음), 시그널 핸들러가
     // 직접 자식 프로세스를 정리해야 한다. RunConfigManager에는 접근할 수 없으므로 전역 PID
@@ -96,7 +103,8 @@ fn main() -> iced::Result {
 
     iced::application(RunConfigManager::new, update, view)
         .subscription(subscription)
-        .font(D2CODING_FONT)
+        .default_font(UI_FONT)
+        .font(UI_FONT_BYTES)
         .theme(RunConfigManager::theme)
         .style(application_style)
         .window(window::Settings {
@@ -108,7 +116,8 @@ fn main() -> iced::Result {
             ..Default::default()
         })
         .title("Run/Debug Configuration Manager")
-        .run()
+        .run()?;
+    Ok(())
 }
 
 /// Subscription 함수 - 마우스 이벤트 구독 (탭 드래그용)

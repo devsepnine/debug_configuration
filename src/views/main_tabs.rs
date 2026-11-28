@@ -47,7 +47,7 @@ fn view_main_tab_button(
         row![
             main_tab_icon(icon, is_active, show_indicator),
             text(label).size(14),
-            text(shortcut).font(crate::D2CODING).size(11)
+            text(shortcut).font(crate::UI_FONT).size(11)
         ]
         .spacing(6)
         .align_y(iced::Alignment::Center),

@@ -181,7 +181,7 @@ fn configuration_name_max_width(window_size: Size, split_ratio: f32) -> usize {
         + ICON_NAME_GAP
         + SCROLLBAR_WIDTH;
 
-    // 이름 텍스트는 D2Coding 모노스페이스로 렌더되므로 측정 폭 = 실제 렌더 폭.
+    // 이름 텍스트는 내장 고정폭 글꼴로 렌더되므로 측정 폭 = 실제 렌더 폭.
     // 가변폭 평균 추정과 달리 우측 공백 없이 정확히 잘린다.
     let char_width = crate::utils::monospace_char_width(NAME_FONT_SIZE);
     let content_width = (window_size.width - ROOT_HORIZONTAL_PADDING).max(600.0);
@@ -536,8 +536,7 @@ pub(crate) struct AvailableUpdate {
     pub(crate) download: Option<crate::services::UpdateDownload>,
 }
 
-/// 상태바 업데이트 확인 로딩 스피너 프레임. D2Coding(모노스페이스)에서 항상
-/// 렌더되도록 ASCII만 사용한다.
+/// 상태바 업데이트 확인 로딩 스피너 프레임. 내장 고정폭 글꼴에 맞춰 ASCII를 쓴다.
 const UPDATE_SPINNER_FRAMES: [&str; 4] = ["|", "/", "-", "\\"];
 
 /// 세션 목록의 부분집합 — 저장 인덱스와 세션 참조의 짝(인덱스는 `sessions`의 위치 그대로).
@@ -552,6 +551,7 @@ impl RunConfigManager {
     pub fn new() -> (Self, Task<Message>) {
         // 앱 설정에서 마지막 파일 경로 확인
         let settings = load_settings();
+        let (window_size, _) = crate::restore_window_geometry(&settings);
         let last_file_path = settings.last_file_path.clone();
         let configuration_split_ratio = settings.configuration_split_ratio.unwrap_or(0.30);
         let auto_check_updates = settings.auto_check_updates;
@@ -612,7 +612,7 @@ impl RunConfigManager {
             drag: DragState::default(),
             tab_ui: TabUiState::default(),
             window_id: None,
-            window_size: Size::new(800.0, 600.0),
+            window_size,
             window_pos: Point::ORIGIN,
             is_window_maximized: false,
             title_bar_touch_drag: None,
@@ -4872,7 +4872,7 @@ impl RunConfigManager {
                     .style(status_bar_top_border_style),
                 container(
                     row![
-                        text(&self.status_message).font(crate::D2CODING).size(12),
+                        text(&self.status_message).font(crate::UI_FONT).size(12),
                         Space::new().width(Length::Fill),
                         self.view_status_bar_version(),
                     ]
@@ -4954,14 +4954,14 @@ impl RunConfigManager {
         row![
             column![
                 text(config.config_type().to_string().to_uppercase())
-                    .font(crate::D2CODING)
+                    .font(crate::UI_FONT)
                     .size(12)
                     .style(glass::muted),
                 name
             ]
             .spacing(2)
             .width(Length::Fill),
-            button(text("▶  RUN").font(crate::D2CODING).size(14))
+            button(text("▶  RUN").font(crate::UI_FONT).size(14))
                 .padding([8, 14])
                 .style(glass::launch_button)
                 .on_press(Message::RunConfiguration(None))
@@ -4995,7 +4995,7 @@ impl RunConfigManager {
                 column![
                     container(
                         row![
-                            container(text("RUN / DEBUG").font(glass::DISPLAY_FONT).size(22))
+                            container(text("RUN / DEBUG").font(glass::DISPLAY_FONT).size(19))
                                 .padding([4, 12])
                                 .width(166)
                                 .style(glass::wordmark),
@@ -5004,7 +5004,11 @@ impl RunConfigManager {
                             controls,
                         ]
                         .align_y(Alignment::Center)
-                        .spacing(10)
+                        .spacing(if self.window_size.width < 640.0 {
+                            2
+                        } else {
+                            10
+                        })
                         .height(Length::Fixed(41.0)),
                     )
                     .padding([0, 12])
@@ -5358,7 +5362,7 @@ impl RunConfigManager {
             name_max_width as f32 * crate::utils::monospace_char_width(NAME_FONT_SIZE);
 
         let title = text(display_name)
-            .font(crate::D2CODING)
+            .font(crate::UI_FONT)
             .size(NAME_FONT_SIZE)
             .wrapping(text::Wrapping::None);
 
@@ -5531,7 +5535,7 @@ impl RunConfigManager {
                             text("Library").font(glass::SECTION_FONT).size(19),
                             Space::new().width(Length::Fill),
                             text(self.configurations.len().to_string())
-                                .font(crate::D2CODING)
+                                .font(crate::UI_FONT)
                                 .size(16)
                         ]
                         .align_y(Alignment::Center);

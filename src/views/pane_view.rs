@@ -888,7 +888,7 @@ fn session_title(
             status,
             Some(SessionStatusKind::Failed(_) | SessionStatusKind::Errored)
         );
-        let badge = container(text(badge).font(crate::D2CODING).size(12))
+        let badge = container(text(badge).font(crate::UI_FONT).size(12))
             .padding([2, 6])
             .style(move |theme: &Theme| {
                 let fg = if is_failed {

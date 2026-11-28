@@ -130,16 +130,14 @@ pub(crate) fn dialog(theme: &Theme) -> container::Style {
         .border(panel_border(theme))
 }
 
-pub(crate) const DISPLAY_FONT: Font = Font {
-    weight: font::Weight::Black,
-    stretch: font::Stretch::Condensed,
-    style: font::Style::Italic,
-    ..Font::DEFAULT
+pub(crate) const SECTION_FONT: Font = Font {
+    weight: font::Weight::Bold,
+    ..crate::UI_FONT
 };
 
-pub(crate) const SECTION_FONT: Font = Font {
-    weight: font::Weight::Semibold,
-    ..Font::DEFAULT
+pub(crate) const DISPLAY_FONT: Font = Font {
+    style: font::Style::Italic,
+    ..SECTION_FONT
 };
 
 pub(crate) fn heading(label: &str) -> Element<'_, Message> {

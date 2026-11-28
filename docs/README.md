@@ -57,7 +57,7 @@ debug_configuration/
 │       ├── pane_layout.rs          # Pane/WorkspaceTab 레이아웃 상태 (pane_grid 상태와 동기화)
 │       └── pane_grid/              # 커스텀 pane_grid 위젯 (분할/드래그/리사이즈)
 ├── assets/                  # SVG 아이콘 (mingcute, remix icon)
-├── fonts/                   # D2Coding 폰트
+├── fonts/                   # JetBrainsMonoHangul Nerd Font Mono 폰트
 ├── packaging/               # 플랫폼별 패키징 리소스 (아이콘, .desktop, License)
 ├── scripts/                 # 릴리스 패키징 스크립트 (Windows/Linux/macOS)
 ├── .github/workflows/       # CI/CD (build / release / checksum)
@@ -122,7 +122,7 @@ debug_configuration/
 - **소스**: GitHub Releases API `/repos/devsepnine/debug_configuration/releases/latest`
 - **시점**: 앱 시작 시 자동 1회 + 상태바 버전 라벨 클릭 시 수동
 - **알림**: 새 버전 발견 시 OS 데스크톱 알림(`notify-rust`) + 상태바에 `v현재 → v최신 ⬆` 링크(클릭 시 릴리스 페이지 열기)
-- **로딩 표시**: 확인 중 상태바에 회전 스피너(ASCII, D2Coding 호환), 타이머 subscription은 확인 중에만 활성
+- **로딩 표시**: 확인 중 상태바에 회전 스피너(ASCII), 타이머 subscription은 확인 중에만 활성
 - **안전장치**: 응답 URL `https://github.com/` prefix 검증, 응답 크기 64 KiB 상한, 요청/연결 타임아웃(10s/5s), 네트워크 실패는 비치명적
 - **구현**: `src/services/update_check.rs` (버전 비교 `parse_version`/`is_newer` + 단위 테스트)
 - **주의**: `/releases/latest`는 드래프트/프리릴리스를 제외하므로, 릴리스를 게시해야 알림이 노출된다 ([`DEPLOYMENT.md`](./DEPLOYMENT.md) 참고)

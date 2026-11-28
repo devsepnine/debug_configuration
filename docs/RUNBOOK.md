@@ -154,7 +154,7 @@ Get-Content $env:TEMP\rcm-pty-dump-*.txt
 ./run_config_manager
 
 # 폰트 파일 확인 (참고: 폰트는 바이너리에 임베드되므로 런타임에 이 파일은 필요 없음)
-ls fonts/D2Coding.ttf
+ls fonts/JetBrainsMonoHangulNerdFontMono.ttc
 
 # 권한 확인
 chmod +x run_config_manager

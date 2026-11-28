@@ -40,6 +40,7 @@ cp "target/release/${BINARY_NAME}" "${MACOS_DIR}/"
 # Copy app icon
 echo "Copying app icon..."
 cp packaging/macos/AppIcon.icns "${CONTENTS_DIR}/Resources/AppIcon.icns"
+cp fonts/FONT-LICENSES.txt "${CONTENTS_DIR}/Resources/"
 
 # Create Info.plist
 echo "Creating Info.plist..."

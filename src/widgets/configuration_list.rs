@@ -377,7 +377,7 @@ pub(crate) fn view_name_tooltip(
 
     container(
         text(name)
-            .font(crate::D2CODING)
+            .font(crate::UI_FONT)
             .size(font_size)
             .align_x(Horizontal::Left)
             .width(Length::Fill)
@@ -441,7 +441,7 @@ fn selection_bar(
 
 fn themed_name_text(label: String, is_selected: bool) -> iced::widget::Text<'static, Theme> {
     text(label)
-        .font(crate::D2CODING)
+        .font(crate::UI_FONT)
         .align_x(Horizontal::Left)
         .width(Length::Fill)
         .size(14)

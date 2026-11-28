@@ -22,12 +22,7 @@ pub const ICON_IMPORT: &[u8] = include_bytes!("../assets/app--import.svg");
 // Shared sentinels
 pub const DIALOG_CANCELLED: &str = "cancelled";
 
-/// D2Coding 모노스페이스 폰트의 단일 글자(half-width) advance 너비(픽셀)를 계산.
-///
-/// D2Coding은 고정폭(라틴 half-width) 폰트이므로 라틴 글자 advance가 모두 동일하다.
-/// 표준 너비로 'M' glyph의 advance/units_per_em 비율을 측정하며, 이 값은 폰트 고정이므로
-/// 최초 1회만 파싱하여 `OnceLock`에 캐싱한다(리사이즈마다 재파싱 방지).
-/// 폰트 파싱/측정 실패 시 `font_size * 0.6`로 fallback. 반환값은 항상 1.0 이상.
+/// 터미널과 목록이 같은 셀 폭을 사용하도록 내장 폰트의 advance를 측정한다.
 pub fn monospace_char_width(font_size: f32) -> f32 {
     use std::sync::OnceLock;
 
@@ -39,7 +34,7 @@ pub fn monospace_char_width(font_size: f32) -> f32 {
 
         const FALLBACK_RATIO: f32 = 0.6;
 
-        let Ok(face) = Face::parse(crate::D2CODING_FONT, 0) else {
+        let Ok(face) = Face::parse(crate::UI_FONT_BYTES, 0) else {
             return FALLBACK_RATIO;
         };
         let Some(glyph_id) = face.glyph_index('M') else {
@@ -60,8 +55,7 @@ pub fn monospace_char_width(font_size: f32) -> f32 {
 
 /// 텍스트를 `max_width` 컬럼 이내로 자르고, 잘릴 경우 말줄임표("...")를 붙인다.
 ///
-/// `max_width`는 half-width 컬럼 수 단위다. 한글 등 full-width 문자는 2컬럼을 소비하며,
-/// 이는 D2Coding에서 full-width glyph가 half-width의 정확히 2배 너비인 것과 일치한다.
+/// `max_width`는 half-width 컬럼 수 단위다. 한글 등 full-width 문자는 2컬럼을 소비한다.
 pub fn truncate_text(name: &str, max_width: usize) -> String {
     const ELLIPSIS_WIDTH: usize = 3;
 
@@ -149,6 +143,23 @@ pub fn to_relative_path(absolute_path: &Path, project_dir: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_faces_align_hangul_and_nerd_icons_to_terminal_cells() {
+        let bytes = crate::UI_FONT_BYTES;
+        let count = ttf_parser::fonts_in_collection(bytes).unwrap();
+        assert_eq!(count, 4);
+        for index in 0..count {
+            let face = ttf_parser::Face::parse(bytes, index).unwrap();
+            let advance = |ch| {
+                face.glyph_hor_advance(face.glyph_index(ch).unwrap())
+                    .unwrap()
+            };
+            let cell = advance('M');
+            assert_eq!(advance('한'), 2 * cell);
+            assert_eq!(advance('\u{f07b}'), cell);
+        }
+    }
 
     #[test]
     fn truncate_text_keeps_short_strings() {

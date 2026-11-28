@@ -28,6 +28,7 @@ install -Dm644 "${SCRIPT_DIR}/share/icons/hicolor/scalable/apps/dev.runconfigman
 install -Dm644 "${SCRIPT_DIR}/share/doc/run_config_manager/README.md" "${PREFIX}/share/doc/run_config_manager/README.md"
 install -Dm644 "${SCRIPT_DIR}/share/doc/run_config_manager/README_KR.md" "${PREFIX}/share/doc/run_config_manager/README_KR.md"
 install -Dm644 "${SCRIPT_DIR}/share/doc/run_config_manager/LICENSE" "${PREFIX}/share/doc/run_config_manager/LICENSE"
+install -Dm644 "${SCRIPT_DIR}/share/doc/run_config_manager/FONT-LICENSES.txt" "${PREFIX}/share/doc/run_config_manager/FONT-LICENSES.txt"
 
 sed -i "s|^Exec=.*|Exec=${PREFIX}/bin/run_config_manager|" "${PREFIX}/share/applications/dev.runconfigmanager.app.desktop"
 

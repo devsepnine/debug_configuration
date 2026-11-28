@@ -27,7 +27,7 @@ mkdir -p \
 cp "target/release/${BINARY_NAME}" "${PACKAGE_DIR}/bin/${BINARY_NAME}"
 cp "packaging/linux/dev.runconfigmanager.app.desktop" "${PACKAGE_DIR}/share/applications/dev.runconfigmanager.app.desktop"
 cp "packaging/linux/dev.runconfigmanager.app.svg" "${PACKAGE_DIR}/share/icons/hicolor/scalable/apps/dev.runconfigmanager.app.svg"
-cp README.md README_KR.md LICENSE "${PACKAGE_DIR}/share/doc/run_config_manager/"
+cp README.md README_KR.md LICENSE fonts/FONT-LICENSES.txt "${PACKAGE_DIR}/share/doc/run_config_manager/"
 cp scripts/install-linux.sh "${PACKAGE_DIR}/install-linux.sh"
 chmod +x "${PACKAGE_DIR}/bin/${BINARY_NAME}" "${PACKAGE_DIR}/install-linux.sh"
 
