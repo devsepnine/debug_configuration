@@ -97,7 +97,7 @@ fn main() -> iced::Result {
     iced::application(RunConfigManager::new, update, view)
         .subscription(subscription)
         .font(D2CODING_FONT)
-        .theme(theme)
+        .theme(RunConfigManager::theme)
         .style(application_style)
         .window(window::Settings {
             size: window_size,
@@ -114,11 +114,6 @@ fn main() -> iced::Result {
 /// Subscription 함수 - 마우스 이벤트 구독 (탭 드래그용)
 fn subscription(state: &RunConfigManager) -> Subscription<Message> {
     state.subscription()
-}
-
-/// 테마 함수 - Catppuccin Mocha 테마 반환
-fn theme(_state: &RunConfigManager) -> Theme {
-    Theme::CatppuccinMocha
 }
 
 fn application_style(_state: &RunConfigManager, theme: &Theme) -> theme::Style {

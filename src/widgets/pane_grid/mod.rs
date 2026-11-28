@@ -30,6 +30,7 @@ pub use split::Split;
 pub use state::State;
 pub use title_bar::TitleBar;
 
+use crate::widgets::style::BORDER_RADIUS;
 use iced::advanced::layout;
 use iced::advanced::mouse;
 use iced::advanced::overlay::{self, Group};
@@ -1361,7 +1362,7 @@ pub fn default(theme: &Theme) -> Style {
             border: Border {
                 width: 2.0,
                 color: palette.primary.strong.color,
-                radius: 0.0.into(),
+                radius: BORDER_RADIUS.into(),
             },
         },
         hovered_split: Line {

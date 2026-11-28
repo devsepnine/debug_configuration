@@ -5,6 +5,7 @@ use crate::utils::{
     ICON_PANE_MAXIMIZE, ICON_PANE_RESTORE, ICON_REFRESH, ICON_SAVE, ICON_SEARCH, ICON_STOP,
     ICON_TERMINAL_INPUT,
 };
+use crate::views::glass;
 use crate::views::shared::{
     IconButtonState, icon_button_foreground, icon_button_style, icon_tooltip,
     session_search_input_id,
@@ -12,9 +13,10 @@ use crate::views::shared::{
 use crate::views::terminal::view_terminal_for_session;
 use crate::widgets::pane_grid;
 use crate::widgets::pane_layout::Pane;
+use crate::widgets::style::BORDER_RADIUS;
 use iced::widget::Space;
 use iced::{
-    Alignment, Background, Border, Color, Element, Length, Theme, border,
+    Alignment, Background, Border, Color, Element, Length, Theme,
     widget::{button, column, container, row, svg, text, text_input, tooltip},
 };
 use uuid::Uuid;
@@ -23,36 +25,13 @@ const CONTROL_ICON_SIZE: f32 = 14.0;
 const CONTROL_BUTTON_SIZE: f32 = 24.0;
 const DRAG_OPACITY: f32 = 0.5;
 
-fn with_drag_opacity(color: Color, is_dragging: bool) -> Color {
-    if is_dragging {
-        Color {
-            a: DRAG_OPACITY,
-            ..color
-        }
-    } else {
-        color
-    }
-}
-
-fn pane_container_style_with_radius(
-    background: Color,
-    border_color: Color,
-    border_width: f32,
-    radius: border::Radius,
-) -> container::Style {
-    container::Style {
-        background: Some(iced::Background::Color(background)),
-        border: Border {
-            width: border_width,
-            color: border_color,
-            radius,
-        },
-        ..Default::default()
-    }
-}
-
 fn control_icon<'a>(handle: svg::Handle, state: IconButtonState) -> Element<'a, Message> {
     let icon = svg(handle)
+        .opacity(if matches!(state, IconButtonState::Disabled) {
+            0.35_f32
+        } else {
+            1.0
+        })
         .width(CONTROL_ICON_SIZE)
         .height(CONTROL_ICON_SIZE)
         .style(move |theme: &Theme, _status| svg::Style {
@@ -71,13 +50,11 @@ fn control_button_style(
     state: IconButtonState,
     is_dragging: bool,
 ) -> button::Style {
-    let mut style = icon_button_style(theme, status, state, 6.0);
+    let mut style = icon_button_style(theme, status, state);
 
-    if let Some(Background::Color(background)) = style.background {
-        style.background = Some(Background::Color(with_drag_opacity(
-            background,
-            is_dragging,
-        )));
+    if is_dragging {
+        style.background = style.background.map(|fill| fill.scale_alpha(DRAG_OPACITY));
+        style.border.color = style.border.color.scale_alpha(DRAG_OPACITY);
     }
 
     style
@@ -109,7 +86,7 @@ fn control_button(
 enum PaneFocus {
     /// 강조 없음 — pane이 하나뿐이거나 포커스가 설정되지 않음.
     Inactive,
-    /// 현재 포커스된 pane (accent 틴트 + 밝은 타이틀).
+    /// 현재 포커스된 pane. 강조색 테두리와 밝은 제목을 표시한다.
     Focused,
     /// 다른 pane이 포커스됨 — 타이틀을 살짝 흐리게.
     Unfocused,
@@ -269,7 +246,6 @@ fn view_pane_content<'a>(
         .into()
     };
 
-    // TitleBar 복구 - session_name 표시. 포커스된 pane은 타이틀바를 accent로 틴트한다.
     let mut title_bar = pane_grid::TitleBar::new(session_title(
         session_name,
         session_status,
@@ -278,27 +254,15 @@ fn view_pane_content<'a>(
     ))
     .padding([6, 9])
     .style(move |theme: &Theme| {
-        let palette = theme.extended_palette();
-        let background = if focus == PaneFocus::Focused {
-            Color {
-                a: 0.42,
-                ..palette.primary.base.color
-            }
-        } else {
-            Color {
-                a: 0.58,
-                ..palette.background.strong.color
-            }
-        };
-        pane_container_style_with_radius(
-            with_drag_opacity(background, dragging_pane_id == Some(pane_id)),
-            Color {
-                a: 0.0,
-                ..palette.background.base.text
-            },
-            0.0,
-            border::Radius::default().top(4.0),
-        )
+        let mut style = glass::header_band(theme);
+        if focus == PaneFocus::Focused {
+            style.border.color = theme.palette().primary;
+            style.border.width = 2.0;
+        }
+        if dragging_pane_id == Some(pane_id) {
+            style.background = style.background.map(|fill| fill.scale_alpha(DRAG_OPACITY));
+        }
+        style
     });
     if let Some((full, compact)) = title_controls {
         title_bar = title_bar
@@ -306,17 +270,7 @@ fn view_pane_content<'a>(
             .always_show_controls();
     }
 
-    pane_grid::Content::new(content)
-        .title_bar(title_bar)
-        .style(move |_theme: &Theme| container::Style {
-            background: None,
-            border: Border {
-                width: 0.0,
-                color: Color::TRANSPARENT,
-                radius: 0.0.into(),
-            },
-            ..container::Style::default()
-        })
+    pane_grid::Content::new(content).title_bar(title_bar)
 }
 
 /// 세션 컨트롤 버튼 영역 렌더링 (터미널 위에 표시)
@@ -349,7 +303,7 @@ fn view_session_controls(
     let stop_state = if session.is_running {
         IconButtonState::Active
     } else {
-        IconButtonState::Inactive
+        IconButtonState::Disabled
     };
     let stop_button = control_button(
         control_icon(svg::Handle::from_memory(ICON_STOP), stop_state),
@@ -422,7 +376,7 @@ fn view_session_controls(
     let output_action_state = if has_output {
         IconButtonState::Active
     } else {
-        IconButtonState::Inactive
+        IconButtonState::Disabled
     };
     let export_button = control_button(
         control_icon(svg::Handle::from_memory(ICON_SAVE), output_action_state),
@@ -489,18 +443,7 @@ fn view_session_controls(
     controls_row = controls_row.push(Space::new().width(6));
     controls_row = controls_row.push(close_button);
 
-    container(controls_row)
-        .padding(0)
-        .style(move |_theme: &Theme| container::Style {
-            background: None,
-            border: Border {
-                width: 0.0,
-                color: Color::TRANSPARENT,
-                radius: 0.0.into(),
-            },
-            ..container::Style::default()
-        })
-        .into()
+    container(controls_row).padding(0).into()
 }
 
 /// 좁은 pane용 축약 컨트롤: `⋯`(오버플로 메뉴 토글) + 닫기.
@@ -540,18 +483,7 @@ fn view_session_controls_compact(
         .align_y(Alignment::Center)
         .spacing(1.0);
 
-    container(controls_row)
-        .padding(0)
-        .style(move |_theme: &Theme| container::Style {
-            background: None,
-            border: Border {
-                width: 0.0,
-                color: Color::TRANSPARENT,
-                radius: 0.0.into(),
-            },
-            ..container::Style::default()
-        })
-        .into()
+    container(controls_row).padding(0).into()
 }
 
 /// 오버플로 메뉴: `⋯`로 펼치는 세션 액션 아이콘 행 (터미널 위에 표시).
@@ -580,7 +512,7 @@ fn view_session_controls_menu(
     let stop_state = if session.is_running {
         IconButtonState::Active
     } else {
-        IconButtonState::Inactive
+        IconButtonState::Disabled
     };
     let stop = control_button(
         control_icon(svg::Handle::from_memory(ICON_STOP), stop_state),
@@ -648,7 +580,7 @@ fn view_session_controls_menu(
     let output_action_state = if has_output {
         IconButtonState::Active
     } else {
-        IconButtonState::Inactive
+        IconButtonState::Disabled
     };
     let export = control_button(
         control_icon(svg::Handle::from_memory(ICON_SAVE), output_action_state),
@@ -729,6 +661,7 @@ fn view_session_stdin_bar(session: &RunSession) -> Element<'_, Message> {
     };
     let mut input = text_input(placeholder, draft)
         .id(crate::views::shared::session_stdin_input_id(session_id))
+        .style(glass::input)
         .size(12)
         .padding([2, 6])
         .width(Length::Fill);
@@ -743,7 +676,7 @@ fn view_session_stdin_bar(session: &RunSession) -> Element<'_, Message> {
     let send_state = if running {
         IconButtonState::Active
     } else {
-        IconButtonState::Inactive
+        IconButtonState::Disabled
     };
     // ^C/^D를 x(닫기)와 비인접하게 앞쪽에 둔다 — 파괴적 액션/닫기 오클릭이 최악의 쌍.
     let controls = row![
@@ -805,13 +738,14 @@ fn view_session_search_bar(session: &RunSession) -> Element<'_, Message> {
     } else if invalid_regex {
         String::from("bad regex")
     } else if total == 0 {
-        String::from("0/0")
+        String::from("No matches")
     } else {
         format!("{}/{}", (search.current % total) + 1, total)
     };
 
     let input = text_input("Find in output...", &search.query)
         .id(session_search_input_id(session_id))
+        .style(glass::input)
         .on_input(move |value| Message::SessionSearchChanged(session_id, value))
         .size(12)
         .padding([2, 6])
@@ -837,18 +771,23 @@ fn view_session_search_bar(session: &RunSession) -> Element<'_, Message> {
         IconButtonState::Inactive
     };
 
+    let navigation_state = if total == 0 {
+        IconButtonState::Disabled
+    } else {
+        IconButtonState::Active
+    };
     let controls = row![
         glyph_button(
             "<",
             "Previous match (Shift+Enter)",
             Message::SessionSearchPrev(session_id),
-            IconButtonState::Active
+            navigation_state
         ),
         glyph_button(
             ">",
             "Next match (Enter)",
             Message::SessionSearchNext(session_id),
-            IconButtonState::Active
+            navigation_state
         ),
         glyph_button(
             ".*",
@@ -901,8 +840,8 @@ fn glyph_button(
     let btn = button(content)
         .padding([2, 7])
         .height(CONTROL_BUTTON_SIZE)
-        .style(move |theme: &Theme, status| icon_button_style(theme, status, state, 4.0))
-        .on_press(message);
+        .style(move |theme: &Theme, status| icon_button_style(theme, status, state))
+        .on_press_maybe((!matches!(state, IconButtonState::Disabled)).then_some(message));
     tooltip(btn, icon_tooltip(tip), tooltip::Position::Top)
         .gap(4)
         .into()
@@ -921,7 +860,10 @@ fn session_title(
         PaneFocus::Unfocused => Some(0.72),
         PaneFocus::Inactive => None,
     };
-    let mut name = text(session_name).size(12).wrapping(text::Wrapping::None);
+    let mut name = text(session_name)
+        .font(glass::DISPLAY_FONT)
+        .size(17)
+        .wrapping(text::Wrapping::None);
     if let Some(alpha) = name_alpha {
         name = name.style(move |theme: &Theme| text::Style {
             color: Some(Color {
@@ -946,22 +888,23 @@ fn session_title(
             status,
             Some(SessionStatusKind::Failed(_) | SessionStatusKind::Errored)
         );
-        title = title
-            .push(Space::new().width(8))
-            .push(
-                text(badge)
-                    .size(11)
-                    .style(move |theme: &Theme| text::Style {
-                        color: Some(if is_failed {
-                            theme.extended_palette().danger.base.color
-                        } else {
-                            Color {
-                                a: 0.55,
-                                ..theme.extended_palette().background.base.text
-                            }
-                        }),
-                    }),
-            );
+        let badge = container(text(badge).font(crate::D2CODING).size(12))
+            .padding([2, 6])
+            .style(move |theme: &Theme| {
+                let fg = if is_failed {
+                    theme.extended_palette().danger.base.color
+                } else {
+                    theme.palette().text
+                };
+                container::Style::default()
+                    .background(fg.scale_alpha(0.09))
+                    .color(iced::theme::palette::readable(
+                        theme.palette().background,
+                        fg,
+                    ))
+                    .border(Border::default().rounded(BORDER_RADIUS))
+            });
+        title = title.push(badge);
     }
 
     title.into()
@@ -981,7 +924,7 @@ fn session_status_dot_style(theme: &Theme, status: Option<SessionStatusKind>) ->
     container::Style {
         background: Some(Background::Color(Color { a: alpha, ..color })),
         border: Border {
-            radius: 999.0.into(),
+            radius: BORDER_RADIUS.into(),
             ..Border::default()
         },
         ..container::Style::default()

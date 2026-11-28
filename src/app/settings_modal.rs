@@ -6,12 +6,15 @@
 
 use super::{McpServerStatus, RunConfigManager};
 use crate::messages::Message;
-use crate::services::{McpPermission, check_latest_release, regenerate_token};
-use iced::Task;
+use crate::services::{AccentColor, McpPermission, check_latest_release, regenerate_token};
+use crate::views::glass;
+use iced::{Task, Theme};
 
 /// 설정 모달의 staging 상태. OK/Apply 전까지 임시값을 보관하며, Cancel은 마지막 Apply 이후의
 /// 변경만 폐기한다.
 pub struct SettingsModalState {
+    pub accent_color: AccentColor,
+    pub light_mode: bool,
     /// 실행 시 Environment 라인 표시 토글 (staging)
     pub show_environment: bool,
     /// 출력 최대 라인 수의 raw 입력 문자열. 타이핑 중에는 검증하지 않고 OK/Apply 시
@@ -42,11 +45,37 @@ const MAX_OUTPUT_LINES_LIMIT: usize = 1_000_000;
 const MIN_MCP_PORT: u16 = 1_024;
 
 impl RunConfigManager {
+    pub fn theme(&self) -> Theme {
+        match &self.settings_modal {
+            Some(modal) => glass::accent_theme(modal.accent_color, modal.light_mode),
+            None => glass::accent_theme(self.accent_color, self.light_mode),
+        }
+    }
+
+    pub(super) fn handle_settings_light_mode_changed(&mut self, light: bool) -> Task<Message> {
+        if let Some(modal) = self.settings_modal.as_mut() {
+            modal.light_mode = light;
+        }
+        Task::none()
+    }
+
+    pub(super) fn handle_settings_accent_color_changed(
+        &mut self,
+        color: AccentColor,
+    ) -> Task<Message> {
+        if let Some(modal) = self.settings_modal.as_mut() {
+            modal.accent_color = color;
+        }
+        Task::none()
+    }
+
     pub(super) fn handle_open_settings_modal(&mut self) -> Task<Message> {
         // 한 번에 하나의 모달만 (계약과 근거는 close_all_modals 참고).
         self.close_all_modals();
         // 현재 적용 중인 설정값을 staging의 시작점으로 복사한다.
         self.settings_modal = Some(SettingsModalState {
+            accent_color: self.accent_color,
+            light_mode: self.light_mode,
             show_environment: self.show_environment_on_run,
             max_output_lines_text: self.max_output_lines.to_string(),
             default_auto_scroll: self.default_auto_scroll,
@@ -86,6 +115,8 @@ impl RunConfigManager {
     fn apply_settings(&mut self, modal: &mut SettingsModalState) -> Task<Message> {
         let updates_newly_enabled = modal.auto_check_updates && !self.auto_check_updates;
         self.show_environment_on_run = modal.show_environment;
+        self.accent_color = modal.accent_color;
+        self.light_mode = modal.light_mode;
         self.max_output_lines =
             Self::parse_max_output_lines(modal.max_output_lines_text.trim(), self.max_output_lines);
         modal.max_output_lines_text = self.max_output_lines.to_string();
@@ -137,6 +168,8 @@ impl RunConfigManager {
             return false;
         };
         modal.show_environment != self.show_environment_on_run
+            || modal.accent_color != self.accent_color
+            || modal.light_mode != self.light_mode
             || modal.default_auto_scroll != self.default_auto_scroll
             || modal.auto_check_updates != self.auto_check_updates
             || modal.mcp_enabled != self.mcp_enabled
@@ -289,6 +322,16 @@ impl RunConfigManager {
             .unwrap_or(fallback)
     }
 
+    pub(super) fn mcp_port_hint(text: &str, current: u16) -> String {
+        let text = text.trim();
+        let effective = Self::parse_mcp_port(text, current);
+        let mut hint = format!("Port range: {MIN_MCP_PORT}–{}.", u16::MAX);
+        if text.parse::<u16>().ok() != Some(effective) {
+            hint.push_str(&format!(" Applying will use {effective}."));
+        }
+        hint
+    }
+
     /// 포트 입력을 파싱한다. `u16` 범위를 넘는 값도 클램프로 흡수하기 위해 `u32`로 읽는다.
     fn parse_mcp_port(text: &str, fallback: u16) -> u16 {
         let Ok(value) = text.parse::<u32>() else {
@@ -300,7 +343,50 @@ impl RunConfigManager {
 
 #[cfg(test)]
 mod tests {
-    use super::{McpPermission, McpServerStatus, RunConfigManager};
+    use super::{AccentColor, McpPermission, McpServerStatus, Message, RunConfigManager};
+
+    #[test]
+    fn accent_preview_and_cancel_use_the_last_applied_color() {
+        let (mut app, _) = RunConfigManager::new();
+        app.accent_color = AccentColor::Blue;
+        app.light_mode = false;
+        let _ = app.update(Message::OpenSettingsModal);
+        let _ = app.update(Message::SettingsAccentColorChanged(AccentColor::Mint));
+        assert_eq!(
+            app.theme().palette().primary,
+            AccentColor::Mint.swatch(false).1
+        );
+        assert_eq!(app.accent_color, AccentColor::Blue);
+        assert!(app.settings_modal_is_dirty());
+
+        let _ = app.update(Message::ApplySettingsModal);
+        assert!(!app.settings_modal_is_dirty());
+        let _ = app.update(Message::SettingsAccentColorChanged(AccentColor::Rose));
+        let _ = app.update(Message::CancelSettingsModal);
+        assert_eq!(app.accent_color, AccentColor::Mint);
+        assert_eq!(
+            app.theme().palette().primary,
+            AccentColor::Mint.swatch(false).1
+        );
+    }
+
+    #[test]
+    fn light_mode_previews_and_cancel_restores_the_applied_mode() {
+        let (mut app, _) = RunConfigManager::new();
+        app.light_mode = false;
+        let _ = app.update(Message::OpenSettingsModal);
+        let _ = app.update(Message::SettingsLightModeChanged(true));
+        assert!(!app.theme().extended_palette().is_dark);
+        assert!(!app.light_mode);
+        assert!(app.settings_modal_is_dirty());
+        let _ = app.update(Message::ApplySettingsModal);
+        assert!(!app.settings_modal_is_dirty());
+        let _ = app.update(Message::SettingsLightModeChanged(false));
+        assert!(app.theme().extended_palette().is_dark);
+        let _ = app.update(Message::CancelSettingsModal);
+        assert!(app.light_mode);
+        assert!(!app.theme().extended_palette().is_dark);
+    }
 
     #[test]
     fn parse_max_output_lines_clamps_to_range() {
@@ -343,6 +429,36 @@ mod tests {
         assert_eq!(RunConfigManager::parse_mcp_port("", 47_355), 47_355);
         assert_eq!(RunConfigManager::parse_mcp_port("-1", 47_355), 47_355);
         assert_eq!(RunConfigManager::parse_mcp_port("abc", 47_355), 47_355);
+    }
+
+    #[test]
+    fn port_hint_previews_the_effective_value_only_when_input_needs_correction() {
+        let current = 47_355;
+        for (input, result) in [
+            ("80", Some(1024)),
+            ("999999", Some(65535)),
+            ("abc", Some(current)),
+            ("", Some(current)),
+            ("4294967296", Some(current)),
+            (" 01024 ", None),
+            ("65535", None),
+            ("47355", None),
+        ] {
+            let hint = RunConfigManager::mcp_port_hint(input, current);
+            assert!(hint.contains("1024–65535"));
+            if let Some(port) = result {
+                assert_eq!(
+                    port,
+                    RunConfigManager::parse_mcp_port(input.trim(), current)
+                );
+                assert!(
+                    hint.ends_with(&format!("Applying will use {port}.")),
+                    "{input}"
+                );
+            } else {
+                assert!(!hint.contains("Applying"), "{input}");
+            }
+        }
     }
 
     #[test]

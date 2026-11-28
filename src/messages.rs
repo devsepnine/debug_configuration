@@ -3,7 +3,7 @@ use crate::models::{
     RunConfiguration, RunFailure, SpringBootBuildTool, StdinWriteError,
 };
 use crate::services::detection::CandidateScan;
-use crate::services::{McpEvent, McpPermission, McpRequest, RunEvent};
+use crate::services::{AccentColor, McpEvent, McpPermission, McpRequest, RunEvent};
 use crate::widgets::pane_grid;
 use iced::window;
 use std::path::PathBuf;
@@ -43,6 +43,8 @@ pub enum Message {
     // 구성 관리 메시지
     /// 새 구성 추가
     AddConfiguration,
+    ShowConfigurationActions(Uuid),
+    DismissConfigurationActions(Uuid),
     /// 구성 삭제 요청 — 즉시 지우지 않고 확인 모달을 연다 (undo 없는 파괴적 조작)
     RequestDeleteConfiguration(Option<usize>),
     /// 삭제 확인 모달의 Delete 확정 → 실제 삭제
@@ -243,6 +245,8 @@ pub enum Message {
     SettingsToggleEnvironment(bool),
     /// 설정: 세션 출력 최대 라인 수 입력 변경 (raw 문자열; Confirm 시 파싱·클램프)
     SettingsMaxLinesChanged(String),
+    SettingsAccentColorChanged(AccentColor),
+    SettingsLightModeChanged(bool),
     /// 설정: 새 세션 자동 스크롤 기본값 토글
     SettingsToggleAutoScroll(bool),
     /// 설정: 시작 시 업데이트 자동 확인 토글
@@ -285,8 +289,6 @@ pub enum Message {
 
     /// Editor focus 이동 (`true`면 역방향)
     MoveEditorFocus(bool),
-    /// Editor pane이 키보드 focus 이동 대상인지 갱신
-    EditorFocusAreaChanged(bool),
 
     // Load/Save 메시지
     /// 앱 시작 시 자동 로드 완료 (성공/실패)

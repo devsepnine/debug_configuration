@@ -1,9 +1,10 @@
 use crate::messages::{ConfigurationDropPosition, Message};
 use crate::models::{ConfigurationType, RunConfiguration};
 use crate::utils::{
-    ICON_COPY, ICON_DELETE, ICON_PLAY, ICON_TYPE_APPLICATION, ICON_TYPE_COMPOUND, ICON_TYPE_KOTLIN,
+    ICON_MORE, ICON_PLAY, ICON_TYPE_APPLICATION, ICON_TYPE_COMPOUND, ICON_TYPE_KOTLIN,
     ICON_TYPE_NODE, ICON_TYPE_SHELL, ICON_TYPE_SPRING_BOOT, truncate_text,
 };
+use crate::widgets::style::{self, BORDER_RADIUS};
 use iced::{
     Alignment::{self},
     Background, Border, Color, Element, Length, Padding, Shadow, Theme, Vector,
@@ -14,13 +15,14 @@ use iced::{
     },
 };
 
-const LIST_ITEM_CONTENT_HEIGHT: f32 = 32.0;
-const LIST_ITEM_HEIGHT: f32 = 36.0;
+const LIST_ITEM_CONTENT_HEIGHT: f32 = 46.0;
+const LIST_ITEM_HEIGHT: f32 = LIST_ITEM_CONTENT_HEIGHT + 4.0;
 
 pub fn configuration_list(
     configurations: &[RunConfiguration],
     selected_config_index: Option<usize>,
     name_max_width: usize,
+    actions_for: Option<uuid::Uuid>,
     dragging_config_index: Option<usize>,
     hovered_drop_target: Option<(usize, ConfigurationDropPosition)>,
 ) -> Element<'_, Message> {
@@ -38,6 +40,7 @@ pub fn configuration_list(
             dragging_config_index,
             hovered_drop_target,
             name_max_width,
+            actions_open: actions_for == Some(config.id),
         };
 
         list_items = list_items.push(view_configuration_item(config, item_state));
@@ -56,6 +59,7 @@ pub fn configuration_list(
     }
 
     scrollable(list_items)
+        .style(style::scrollable_style)
         .width(Length::Fill)
         .height(Length::Fill)
         .direction(scrollable::Direction::Vertical(
@@ -69,6 +73,7 @@ pub fn configuration_list(
 
 #[derive(Clone, Copy)]
 struct ConfigurationItemState {
+    actions_open: bool,
     index: usize,
     is_selected: bool,
     is_dragging: bool,
@@ -84,12 +89,7 @@ fn view_configuration_item(
 ) -> Element<'_, Message> {
     let content_row = row![
         selection_bar(item_state.is_selected, item_state.is_dragging),
-        view_configuration_summary(
-            config,
-            item_state.is_selected,
-            item_state.name_max_width,
-            item_state.is_dragging,
-        ),
+        view_configuration_summary(config, item_state.is_selected, item_state.name_max_width,),
         action_button(
             ICON_PLAY,
             16,
@@ -97,17 +97,14 @@ fn view_configuration_item(
             Message::RunConfiguration(Some(item_state.index)),
         ),
         action_button(
-            ICON_COPY,
+            ICON_MORE,
             16,
             24,
-            Message::CloneConfiguration(Some(item_state.index)),
-        ),
-        action_button(
-            ICON_DELETE,
-            16,
-            24,
-            // 즉시 삭제하지 않고 확인 모달을 연다 (undo 없는 파괴적 조작).
-            Message::RequestDeleteConfiguration(Some(item_state.index)),
+            if item_state.actions_open {
+                Message::DismissConfigurationActions(config.id)
+            } else {
+                Message::ShowConfigurationActions(config.id)
+            },
         ),
     ]
     .spacing(4)
@@ -149,21 +146,27 @@ fn view_configuration_item(
         item_state.is_drop_target,
     );
 
-    column![
-        if preview_position.is_before {
-            drop_gap()
-        } else {
-            Space::new().height(0).into()
-        },
-        item_area,
-        if preview_position.is_after {
-            drop_gap()
-        } else {
-            Space::new().height(0).into()
-        },
-    ]
-    .spacing(0)
-    .into()
+    Column::new()
+        .push(preview_position.is_before.then(drop_gap))
+        .push(item_area)
+        .push(item_state.actions_open.then(|| {
+            row![
+                Space::new().width(Length::Fill),
+                button(text("Duplicate").size(13))
+                    .padding([5, 9])
+                    .style(menu_action_style)
+                    .on_press(Message::CloneConfiguration(Some(item_state.index))),
+                button(text("Delete…").size(13))
+                    .padding([5, 9])
+                    .style(menu_action_style)
+                    .on_press(Message::RequestDeleteConfiguration(Some(item_state.index))),
+            ]
+            .spacing(4)
+            .padding([2, 4])
+        }))
+        .push(preview_position.is_after.then(drop_gap))
+        .spacing(0)
+        .into()
 }
 
 fn view_trailing_drop_target(drop_index: usize, is_active: bool) -> Element<'static, Message> {
@@ -253,7 +256,7 @@ fn drop_gap() -> Element<'static, Message> {
                         a: 0.42,
                         ..palette.primary.strong.color
                     },
-                    radius: 6.0.into(),
+                    radius: BORDER_RADIUS.into(),
                 },
                 ..container::Style::default()
             }
@@ -265,7 +268,6 @@ fn view_configuration_summary(
     config: &RunConfiguration,
     is_selected: bool,
     name_max_width: usize,
-    is_dragging: bool,
 ) -> Element<'_, Message> {
     let display_name = truncate_text(&config.name, name_max_width);
 
@@ -275,10 +277,16 @@ fn view_configuration_summary(
     const NAME_FONT_SIZE: f32 = 14.0;
     let tooltip_width = name_max_width as f32 * crate::utils::monospace_char_width(NAME_FONT_SIZE);
 
-    let name_area: Element<'_, Message> = container(themed_name_text(display_name, is_selected))
-        .width(Length::Fill)
-        .center_y(Length::Fill)
-        .into();
+    let name_area: Element<'_, Message> = container(
+        column![
+            themed_name_text(display_name, is_selected),
+            text(config.config_type().to_string()).size(11)
+        ]
+        .spacing(2),
+    )
+    .width(Length::Fill)
+    .center_y(Length::Fill)
+    .into();
 
     let name_with_tooltip = tooltip(
         name_area,
@@ -297,9 +305,8 @@ fn view_configuration_summary(
         .width(Length::Fill),
     )
     .width(Length::Fill)
-    .height(24)
+    .height(Length::Fill)
     .padding([2, 8])
-    .style(move |theme| summary_style(theme, is_selected, is_dragging))
     .into()
 }
 
@@ -461,7 +468,7 @@ fn name_tooltip_style(theme: &Theme) -> container::Style {
                 a: 0.5,
                 ..palette.background.strong.color
             },
-            radius: 4.0.into(),
+            radius: BORDER_RADIUS.into(),
         },
         shadow: Shadow {
             color: Color {
@@ -490,7 +497,7 @@ fn selection_bar_style(theme: &Theme, is_dragging: bool) -> container::Style {
         border: Border {
             width: 0.0,
             color: Color::TRANSPARENT,
-            radius: 4.0.into(),
+            radius: BORDER_RADIUS.into(),
         },
         ..Default::default()
     }
@@ -516,8 +523,8 @@ fn configuration_item_style(
         }
     } else if is_selected {
         Color {
-            a: 0.04,
-            ..palette.background.base.text
+            a: 0.16,
+            ..palette.primary.base.color
         }
     } else {
         Color::TRANSPARENT
@@ -546,7 +553,7 @@ fn configuration_item_style(
                 0.0
             },
             color: border_color,
-            radius: 4.0.into(),
+            radius: BORDER_RADIUS.into(),
         },
         ..Default::default()
     }
@@ -570,7 +577,7 @@ fn action_button_style(theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: Some(Background::Color(background)),
         border: Border {
-            radius: 3.0.into(),
+            radius: BORDER_RADIUS.into(),
             ..Border::default()
         },
         text_color: Color {
@@ -581,28 +588,8 @@ fn action_button_style(theme: &Theme, status: button::Status) -> button::Style {
     }
 }
 
-fn summary_style(theme: &Theme, is_selected: bool, is_dragging: bool) -> container::Style {
-    let palette = theme.extended_palette();
-
-    container::Style {
-        background: Some(Background::Color(if is_dragging {
-            Color {
-                a: 0.06,
-                ..palette.background.strong.color
-            }
-        } else if is_selected {
-            Color {
-                a: 0.05,
-                ..palette.background.base.text
-            }
-        } else {
-            Color::TRANSPARENT
-        })),
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: 4.0.into(),
-        },
-        ..container::Style::default()
-    }
+fn menu_action_style(theme: &Theme, status: button::Status) -> button::Style {
+    let mut style = button::subtle(theme, status);
+    style.border.radius = BORDER_RADIUS.into();
+    style
 }

@@ -4,7 +4,8 @@
 
 - **Where**: Configurations 화면 → 툴바 Settings 버튼 → 중앙 모달 오버레이
 - **Aliases**: 설정, 환경설정, 옵션, 설정창, preferences, settings, Apply 안 눌림, 설정이 안 먹음
-- **UI strings**: "Settings", "Cancel", "Apply", "OK", "AI (MCP)"
+- **UI strings**: "Settings", "Accent color", "Cancel", "Apply", "OK", "AI (MCP)"
+- **화면 모드와 강조색**: Appearance에서 Light 또는 Dark를 선택하고 Accent color에서 강조색을 고르면 즉시 미리 볼 수 있다. Apply 또는 OK로 저장하고 Cancel로 마지막 적용값을 복원한다. 기존 설정은 Dark로 열린다.
 - **Controls**: "Settings" (`ICON_SETTINGS`) → `Message::OpenSettingsModal` / `handle_open_settings_modal`, Cmd+, → `Message::OpenSettingsModal` (`nav_shortcut_message`), "OK" → `Message::ConfirmSettingsModal` / `handle_confirm_settings_modal`, "Apply" → `Message::ApplySettingsModal` / `handle_apply_settings_modal`, "Cancel" / `ICON_CLOSE` / Esc → `Message::CancelSettingsModal` / `handle_cancel_settings_modal`
 - **Code path**:
   - UI: `src/views/configuration_editor.rs` → `view_settings_modal`, 레이어 조립 `src/app.rs` → `view`
@@ -108,15 +109,15 @@
 
 - **Where**: 창 최상단 타이틀바, 창 가장자리 5px 리사이즈 영역
 - **Aliases**: 창 이동, 드래그 안 됨, 창 크기 조절, 최대화, 최소화, 닫기 버튼, 신호등 버튼, 터치 드래그 멈춤, title bar, resize, window freeze
-- **UI strings**: "Run/Debug Configuration Manager", "✕", "—", "❐", "✢"
-- **Controls**: "✕" → `Message::CloseWindow` / `handle_close_window`, "—" → `Message::MinimizeWindow` / `handle_minimize_window`, "❐"/"✢" 및 타이틀바 더블클릭 → `Message::ToggleWindowMaximize` / `handle_toggle_window_maximize`, 타이틀바 마우스 press → `Message::StartWindowDrag` / `handle_start_window_drag`, 터치 → `Message::TitleBarTouchDragStart` / `TitleBarTouchDragMove` / `TitleBarTouchDragEnd` (`handle_title_bar_touch_drag_start`, `handle_title_bar_touch_drag_move`), 가장자리 grip → `Message::ResizeWindow` / `handle_resize_window`
+- **UI strings**: "Run/Debug Configuration Manager", "RUN / DEBUG"
+- **Controls**: 닫기 → `Message::CloseWindow` / `handle_close_window`, 최소화 → `Message::MinimizeWindow` / `handle_minimize_window`, 최대화·복원 및 타이틀바 더블클릭 → `Message::ToggleWindowMaximize` / `handle_toggle_window_maximize`, 타이틀바 마우스 press → `Message::StartWindowDrag` / `handle_start_window_drag`, 터치 → `Message::TitleBarTouchDragStart` / `TitleBarTouchDragMove` / `TitleBarTouchDragEnd` (`handle_title_bar_touch_drag_start`, `handle_title_bar_touch_drag_move`), 가장자리 grip → `Message::ResizeWindow` / `handle_resize_window`
 - **Code path**:
   - UI: `src/app.rs` → `view_window_title_bar`, `view_window_control_button`, `view_window_resize_grips`, `view_window_resize_grip`; 위젯 `src/widgets/title_bar_drag.rs` → `TitleBarDragArea` (`on_mouse_press`, `on_double`, `on_touch_start`, `on_touch_move`, `on_touch_end`)
   - State / handler: `src/app.rs` → `handle_window_maximized`, `WindowFocusChanged` 처리(blur 시 터치 드래그 종료)
   - Data: 닫기·blur 시 창 크기/위치 저장 (`settings-persistence`)
 - **Tests**: `src/app.rs` → `title_bar_touch_drag_moves_window_by_finger_delta`, `title_bar_touch_drag_recurrence_is_stable_across_steps`, `title_bar_touch_drag_ignored_when_maximized`, `title_bar_touch_drag_move_bails_if_maximized_mid_drag`, `losing_focus_ends_stuck_touch_drag`, `window_moved_ignored_while_touch_dragging`
 - **Pitfalls**: Windows 터치로 타이틀바를 끌면 앱이 멈춤 → OS 모달 이동 루프가 터치 종료를 못 받음, 터치는 `window::move_to`로 직접 이동, source: `b35cdde`; macOS에서 가장자리 커서만 바뀌고 리사이즈 안 됨 → macOS는 grip을 깔지 않고 네이티브 리사이즈 사용, source: `e56c03c`; 최대화 상태에서 드래그·리사이즈가 안 됨 → 최대화 중에는 두 핸들러가 무시, source: `src/app.rs` → `handle_resize_window`; 창을 닫으면 실행 중 프로그램이 확인 없이 종료됨 → 닫기가 실행 중 세션의 cancel 플래그를 바로 세움, source: `src/app.rs` → `prepare_running_sessions_for_shutdown`
-- **Shares**: 창 스타일 `src/app/chrome.rs` → `window_chrome_style`, `window_border_overlay_style`, `window_radius`
+- **Shares**: 창 스타일 `src/app/chrome.rs` → `window_chrome_style`, `window_border_overlay_style`. 창과 컨트롤은 `src/widgets/style.rs`의 `BORDER_RADIUS`를 공유한다.
 - **Related**: `main-view-tabs`, `settings-persistence`
 
 ### `status-bar`: 하단 상태바 한 줄 메시지와 버전 라벨
@@ -134,9 +135,9 @@
 - **Shares**: `src/app/chrome.rs` → `status_bar_style`, `status_bar_top_border_style`, `status_bar_version_style`
 - **Related**: `update-check`, `update-install`
 
-### `main-view-tabs`: 타이틀바 우측 Configurations / Sessions 화면 전환 탭
+### `main-view-tabs`: 타이틀바의 Configurations / Sessions 화면 전환 탭
 
-- **Where**: 타이틀바 → 우측 탭 2개 (Sessions 탭에 실행 중 점 표시)
+- **Where**: 타이틀바 → RUN / DEBUG 옆 탭 2개 (Sessions 탭에 실행 중 점 표시)
 - **Aliases**: 화면 전환, 세션 화면, 구성 화면, 탭 전환, F1, F2, switch view, sessions tab, 빨간 점
 - **UI strings**: "Configurations", "Sessions"
 - **Controls**: "Configurations" (`ICON_CONFIGURATIONS`) / F1 → `Message::SwitchView(ViewMode::Configuration)`, "Sessions" (`ICON_SESSIONS`) / F2 → `Message::SwitchView(ViewMode::Sessions)`; 처리 `src/app.rs` → `update` 내 `Message::SwitchView` arm, 단축키 `nav_shortcut_message`
@@ -149,9 +150,9 @@
 - **Shares**: none
 - **Related**: `window-chrome`
 
-### `toolbar`: Configurations 목록 상단 아이콘 툴바 (Add / Import / Export / Save / Settings)
+### `toolbar`: Configurations 목록 하단 툴바 (Add / Import / Export / Save / Settings)
 
-- **Where**: Configurations 화면 → 좌측 구성 목록 pane 헤더
+- **Where**: Configurations 화면 → 좌측 Library 하단
 - **Aliases**: 툴바, 상단 버튼, 추가 버튼, 저장 버튼, 설정 버튼, toolbar
 - **UI strings**: "Add", "Import", "Export", "Save", "Settings"
 - **Controls**: "Add" (`ICON_ADD`) → `Message::AddConfiguration`, "Import" (`ICON_IMPORT`) → `Message::ImportConfigurations`, "Export" (`ICON_EXPORT`) → `Message::OpenExportModal`, "Save" (`ICON_SAVE`) / Cmd+S → `Message::SaveConfigurations`, "Settings" (`ICON_SETTINGS`) / Cmd+, → `Message::OpenSettingsModal`
@@ -160,7 +161,7 @@
   - State / handler: `src/app.rs` → `handle_add_configuration`, `handle_save_configurations`; 나머지는 각 모달 항목
   - Data: none
 - **Tests**: `src/app.rs` → `nav_shortcut_cmd_letters_map_to_actions`
-- **Pitfalls**: Sessions 화면에서는 툴바가 안 보임 → Configurations pane 헤더에만 배치, source: `src/app.rs` → `view`
+- **Pitfalls**: Sessions 화면에서는 툴바가 안 보임 → Library 하단에 배치, source: `src/app.rs` → `view`
 - **Shares**: none
 - **Related**: `import-configurations`, `export-configurations`, `settings-modal`
 

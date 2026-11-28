@@ -7,12 +7,16 @@ use crate::models::{
 use crate::services::detection::{CandidateScan, SpringModuleFlavor};
 use crate::services::platform;
 use crate::services::{
-    AppSettings, McpPermission, McpRequestLog, UpdateOutcome, check_latest_release, export_text,
-    force_kill_process_tree, load_or_migrate_store, load_settings, mask_token, mcp_server,
-    register_running_pid, resolve_spring_build_tool, run_configuration_stream, save_settings,
-    save_to_store, terminate_session_process, unregister_running_pid,
+    AccentColor, AppSettings, McpPermission, McpRequestLog, UpdateOutcome, check_latest_release,
+    export_text, force_kill_process_tree, load_or_migrate_store, load_settings, mask_token,
+    mcp_server, register_running_pid, resolve_spring_build_tool, run_configuration_stream,
+    save_settings, save_to_store, terminate_session_process, unregister_running_pid,
 };
-use crate::utils::{DIALOG_CANCELLED, ICON_DELETE, ICON_PLAY, ICON_REFRESH, ICON_STOP};
+use crate::utils::{
+    DIALOG_CANCELLED, ICON_DELETE, ICON_PLAY, ICON_REFRESH, ICON_STOP, ICON_WINDOW_CLOSE,
+    ICON_WINDOW_MAXIMIZE, ICON_WINDOW_MINIMIZE, ICON_WINDOW_RESTORE,
+};
+use crate::views::glass;
 use crate::views::shared::icon_tooltip;
 use crate::views::{
     ConfirmDeleteModalView, ConfirmUpdateModalView, EditorLoadingState, EditorSelectState,
@@ -24,10 +28,11 @@ use crate::views::{
 };
 use crate::widgets::pane_grid;
 use crate::widgets::pane_layout::{LayoutId, WorkspaceTab};
+use crate::widgets::style::{self, BORDER_RADIUS};
 use crate::widgets::title_bar_drag::TitleBarDragArea;
 use iced::{
-    Alignment, Background, Border, Color, Element, Event, Length, Point, Size, Subscription, Task,
-    Theme, border, event, keyboard, mouse,
+    Alignment, Border, Color, Element, Event, Length, Point, Size, Subscription, Task, Theme,
+    border, event, keyboard, mouse,
     widget::{
         Space, button, column, container, mouse_area, row, scrollable, stack, svg, text, tooltip,
     },
@@ -60,13 +65,11 @@ pub use mcp::McpServerStatus;
 use settings_modal::SettingsModalState;
 
 use chrome::{
-    SessionActionKind, empty_workspace_content_style, session_action_button_style,
-    session_action_icon_style, session_divider_label_style, session_divider_line_style,
-    session_empty_state_style, session_list_item_container_style, session_list_panel_style,
-    session_list_status_dot_style, status_bar_style, status_bar_top_border_style,
-    status_bar_version_style, window_border_overlay_style, window_chrome_style, window_radius,
-    workspace_content_island_style, workspace_content_surface_style,
-    workspace_tab_bar_island_style,
+    SessionActionKind, session_action_button_style, session_action_icon_style,
+    session_divider_label_style, session_divider_line_style, session_empty_state_style,
+    session_list_item_container_style, session_list_status_dot_style, status_bar_style,
+    status_bar_top_border_style, status_bar_version_style, window_border_overlay_style,
+    window_chrome_style,
 };
 
 /// 세션 리스트의 상태 배지 고정 폭 — 레이아웃 계산과 실제 렌더링이 공유한다.
@@ -124,7 +127,7 @@ struct TabUiState {
 
 #[derive(Default)]
 struct ConfigurationUiState {
-    editor_focus_area_active: bool,
+    actions_for: Option<Uuid>,
     /// ScriptText 멀티라인 에디터의 위젯 버퍼 (iced text_editor는 상태 보유형 —
     /// 모델의 `script_text: String`과 별도로 앱 상태에 산다).
     script_editor: iced::widget::text_editor::Content,
@@ -148,6 +151,9 @@ fn configuration_split_ratio(state: &pane_grid::State<ConfigurationScreenPane>) 
     }
 }
 
+const CONFIGURATION_EDITOR_ID: &str = "configuration-editor";
+const CONFIGURATION_PANEL_INSET: f32 = 12.0;
+
 fn configuration_name_max_width(window_size: Size, split_ratio: f32) -> usize {
     const ROOT_HORIZONTAL_PADDING: f32 = 20.0;
     const PANE_SPACING: f32 = 12.0;
@@ -157,15 +163,16 @@ fn configuration_name_max_width(window_size: Size, split_ratio: f32) -> usize {
     // 리스트 아이템에서 이름 텍스트를 제외한 고정 요소들의 실제 너비 합.
     // 값은 widgets::configuration_list의 실제 위젯 레이아웃과 일치한다.
     const ITEM_AREA_PADDING: f32 = 8.0; // item container padding [2, 4] 좌우
-    const CONTENT_ROW_SPACING: f32 = 16.0; // content_row spacing(4) × 갭 4개
+    const CONTENT_ROW_SPACING: f32 = 12.0; // content_row spacing(4) × 갭 3개
     const SELECTION_BAR_WIDTH: f32 = 2.0; // selection_bar 고정 폭
-    const ACTION_BUTTONS_WIDTH: f32 = 72.0; // action button 24px × 3개 (Run/Clone/Delete)
+    const ACTION_BUTTONS_WIDTH: f32 = 48.0; // 실행 및 추가 작업 버튼
     const SUMMARY_HORIZONTAL_PADDING: f32 = 16.0; // summary container padding [2, 8] 좌우
     const TYPE_ICON_WIDTH: f32 = 14.0; // 타입 아이콘 박스 폭 (type_icon BOX_SIZE)
     const ICON_NAME_GAP: f32 = 6.0; // 아이콘-이름 사이 Space
     const SCROLLBAR_WIDTH: f32 = 4.0; // 세로 스크롤바 폭
 
-    let list_reserved_width = ITEM_AREA_PADDING
+    let list_reserved_width = 2.0 * CONFIGURATION_PANEL_INSET
+        + ITEM_AREA_PADDING
         + CONTENT_ROW_SPACING
         + SELECTION_BAR_WIDTH
         + ACTION_BUTTONS_WIDTH
@@ -423,6 +430,8 @@ pub struct RunConfigManager {
     max_output_lines: usize,
     /// 설정: 새 세션의 자동 스크롤 초기값
     default_auto_scroll: bool,
+    accent_color: AccentColor,
+    light_mode: bool,
     /// 설정: 앱 시작 시 업데이트 자동 확인
     auto_check_updates: bool,
     /// 설정: 로컬 MCP 서버 활성화 (기본 off — 리스너는 사용자가 켤 때만 뜬다)
@@ -562,6 +571,8 @@ impl RunConfigManager {
             show_environment_on_run: settings.show_environment_on_run,
             max_output_lines: settings.max_output_lines,
             default_auto_scroll: settings.default_auto_scroll,
+            accent_color: settings.accent_color,
+            light_mode: settings.light_mode,
             auto_check_updates,
             mcp_enabled: settings.mcp_enabled,
             mcp_port: settings.mcp_port,
@@ -685,7 +696,18 @@ impl RunConfigManager {
         self.close_controls_menu_on_action(&message);
 
         match message {
+            Message::ShowConfigurationActions(id) => {
+                self.configuration_ui.actions_for = Some(id);
+                Task::none()
+            }
+            Message::DismissConfigurationActions(id) => {
+                if self.configuration_ui.actions_for == Some(id) {
+                    self.configuration_ui.actions_for = None;
+                }
+                Task::none()
+            }
             Message::SwitchView(view_mode) => {
+                self.configuration_ui.actions_for = None;
                 self.current_view = view_mode;
                 Task::none()
             }
@@ -697,6 +719,12 @@ impl RunConfigManager {
                 self.handle_settings_toggle_environment(value)
             }
             Message::SettingsMaxLinesChanged(text) => self.handle_settings_max_lines_changed(text),
+            Message::SettingsLightModeChanged(light) => {
+                self.handle_settings_light_mode_changed(light)
+            }
+            Message::SettingsAccentColorChanged(color) => {
+                self.handle_settings_accent_color_changed(color)
+            }
             Message::SettingsToggleAutoScroll(value) => {
                 self.handle_settings_toggle_auto_scroll(value)
             }
@@ -832,7 +860,6 @@ impl RunConfigManager {
             | Message::EnvModalFocusNext
             | Message::EnvModalFocusPrev
             | Message::MoveEditorFocus(_)
-            | Message::EditorFocusAreaChanged(_)
             | Message::ConfigurationsLoaded(_)
             | Message::SaveConfigurations
             | Message::ConfigurationsSaved(_) => self.handle_configuration_messages(message),
@@ -1077,9 +1104,6 @@ impl RunConfigManager {
             Message::EnvModalFocusNext => self.handle_env_modal_focus_shift(false),
             Message::EnvModalFocusPrev => self.handle_env_modal_focus_shift(true),
             Message::MoveEditorFocus(backward) => Self::handle_move_editor_focus(backward),
-            Message::EditorFocusAreaChanged(is_active) => {
-                self.handle_editor_focus_area_changed(is_active)
-            }
             Message::ConfigurationsLoaded(result) => self.handle_configurations_loaded(result),
             Message::SaveConfigurations => self.handle_save_configurations(),
             Message::ConfigurationsSaved(result) => self.handle_configurations_saved(result),
@@ -1410,6 +1434,8 @@ impl RunConfigManager {
             show_environment_on_run: self.show_environment_on_run,
             max_output_lines: self.max_output_lines,
             default_auto_scroll: self.default_auto_scroll,
+            accent_color: self.accent_color,
+            light_mode: self.light_mode,
             auto_check_updates: self.auto_check_updates,
             mcp_enabled: self.mcp_enabled,
             mcp_port: self.mcp_port,
@@ -3114,19 +3140,17 @@ impl RunConfigManager {
     }
 
     fn handle_move_editor_focus(backward: bool) -> Task<Message> {
-        // iced's built-in focus traversal covers text inputs reliably, but not
-        // selector widgets like combo_box. Keep Tab navigation scoped to editor
-        // input fields instead of pretending selectors are keyboard-focusable.
-        if backward {
-            iced::widget::operation::focus_previous()
-        } else {
-            iced::widget::operation::focus_next()
-        }
-    }
+        use iced::advanced::widget::{
+            operate,
+            operation::{focusable, scope},
+        };
 
-    fn handle_editor_focus_area_changed(&mut self, is_active: bool) -> Task<Message> {
-        self.configuration_ui.editor_focus_area_active = is_active;
-        Task::none()
+        let editor = CONFIGURATION_EDITOR_ID.into();
+        if backward {
+            operate(scope(editor, focusable::focus_previous()))
+        } else {
+            operate(scope(editor, focusable::focus_next()))
+        }
     }
 
     fn handle_process_started(&mut self, session_id: Uuid, pid: u32) -> Task<Message> {
@@ -4848,7 +4872,7 @@ impl RunConfigManager {
                     .style(status_bar_top_border_style),
                 container(
                     row![
-                        text(&self.status_message).size(12),
+                        text(&self.status_message).font(crate::D2CODING).size(12),
                         Space::new().width(Length::Fill),
                         self.view_status_bar_version(),
                     ]
@@ -4907,79 +4931,62 @@ impl RunConfigManager {
             .into()
     }
 
-    fn view_configuration_panel_shell<'a>(
-        title: &'a str,
-        header_actions: Option<Element<'a, Message>>,
-        body: Element<'a, Message>,
-    ) -> Element<'a, Message> {
-        container(
-            column![
-                row![
-                    container(
-                        text(title)
-                            .size(16)
-                            .color(Color::from_rgba8(255, 255, 255, 0.88)),
-                    )
-                    .height(Length::Fill)
-                    .center_y(Length::Fill),
-                    Space::new().width(Length::Fill),
-                    header_actions.unwrap_or_else(|| Space::new().into()),
-                ]
-                .height(28)
-                .align_y(Alignment::Center)
-                .width(Length::Fill),
-                Space::new().height(10),
-                container(Space::new().height(1))
-                    .width(Length::Fill)
-                    .style(|_theme: &Theme| container::Style {
-                        background: Some(Background::Color(Color::from_rgba8(255, 255, 255, 0.06))),
-                        ..container::Style::default()
-                    }),
-                Space::new().height(12),
-                container(body).width(Length::Fill).height(Length::Fill),
-            ]
-            .width(Length::Fill)
-            .height(Length::Fill),
+    fn view_editor_header(&self) -> Element<'_, Message> {
+        let selected = self
+            .selected_config_index
+            .and_then(|i| self.configurations.get(i));
+        let Some(config) = selected else {
+            return glass::heading("Configuration editor");
+        };
+        let title = if config.name.trim().is_empty() {
+            "Untitled configuration"
+        } else {
+            &config.name
+        };
+        let name = container(
+            text(title)
+                .font(glass::DISPLAY_FONT)
+                .size(29)
+                .wrapping(text::Wrapping::None),
         )
         .width(Length::Fill)
-        .height(Length::Fill)
-        .padding([8, 0])
-        .style(Self::configuration_panel_style)
+        .clip(true);
+        row![
+            column![
+                text(config.config_type().to_string().to_uppercase())
+                    .font(crate::D2CODING)
+                    .size(12)
+                    .style(glass::muted),
+                name
+            ]
+            .spacing(2)
+            .width(Length::Fill),
+            button(text("▶  RUN").font(crate::D2CODING).size(14))
+                .padding([8, 14])
+                .style(glass::launch_button)
+                .on_press(Message::RunConfiguration(None))
+        ]
+        .align_y(Alignment::Center)
+        .spacing(10)
         .into()
-    }
-
-    fn configuration_panel_style(_theme: &Theme) -> container::Style {
-        container::Style {
-            ..container::Style::default()
-        }
     }
 
     fn view_window_title_bar(&self) -> Element<'_, Message> {
         let main_tabs = view_main_tabs(self.current_view, !self.sessions.is_empty());
         let controls = row![
-            Self::view_window_control_button(
-                "✕",
-                Message::CloseWindow,
-                Color::from_rgb8(255, 95, 86),
-            ),
-            Self::view_window_control_button(
-                "—",
-                Message::MinimizeWindow,
-                Color::from_rgb8(255, 189, 46),
-            ),
+            Self::view_window_control_button(ICON_WINDOW_MINIMIZE, Message::MinimizeWindow),
             Self::view_window_control_button(
                 if self.is_window_maximized {
-                    "❐"
+                    ICON_WINDOW_RESTORE
                 } else {
-                    "✢"
+                    ICON_WINDOW_MAXIMIZE
                 },
-                Message::ToggleWindowMaximize,
-                Color::from_rgb8(39, 201, 63),
+                Message::ToggleWindowMaximize
             ),
+            Self::view_window_control_button(ICON_WINDOW_CLOSE, Message::CloseWindow),
         ]
-        .spacing(8)
-        .align_y(Alignment::Center)
-        .height(Length::Fixed(22.0));
+        .spacing(2)
+        .align_y(Alignment::Center);
 
         // 마우스는 기존 OS 드래그(window::drag), 터치는 수동 이동(window::move_to)으로
         // 분기한다. Windows 터치에서 OS 모달 이동 루프가 프리징하는 문제를 피하기 위함.
@@ -4988,16 +4995,17 @@ impl RunConfigManager {
                 column![
                     container(
                         row![
-                            controls,
-                            Space::new().width(Length::Fill),
-                            text("Run/Debug Configuration Manager")
-                                .size(12)
-                                .color(Color::from_rgba8(255, 255, 255, 0.72)),
-                            Space::new().width(Length::Fill),
+                            container(text("RUN / DEBUG").font(glass::DISPLAY_FONT).size(22))
+                                .padding([4, 12])
+                                .width(166)
+                                .style(glass::wordmark),
                             main_tabs,
+                            Space::new().width(Length::Fill),
+                            controls,
                         ]
                         .align_y(Alignment::Center)
-                        .height(Length::Fixed(33.0)),
+                        .spacing(10)
+                        .height(Length::Fixed(41.0)),
                     )
                     .padding([0, 12])
                     .width(Length::Fill),
@@ -5009,15 +5017,13 @@ impl RunConfigManager {
                 .spacing(0),
             )
             .width(Length::Fill)
-            .height(Length::Fixed(34.0))
+            .height(Length::Fixed(42.0))
             .style(|theme: &Theme| container::Style {
-                background: Some(Background::Color(
-                    theme.extended_palette().background.base.color,
-                )),
+                background: Some(theme.palette().background.scale_alpha(0.45).into()),
                 border: Border {
                     width: 0.0,
                     color: Color::TRANSPARENT,
-                    radius: border::Radius::default().top(window_radius()),
+                    radius: border::Radius::default().top(BORDER_RADIUS),
                 },
                 ..container::Style::default()
             }),
@@ -5032,49 +5038,37 @@ impl RunConfigManager {
     }
 
     fn view_window_control_button(
-        label: &'static str,
+        icon: &'static [u8],
         message: Message,
-        color: Color,
     ) -> iced::widget::Button<'static, Message> {
+        let closes = matches!(message, Message::CloseWindow);
         button(
             container(
-                text(label)
-                    .size(8)
-                    .line_height(1.0)
-                    .align_x(iced::alignment::Horizontal::Center)
-                    .align_y(iced::alignment::Vertical::Center),
+                svg(svg::Handle::from_memory(icon))
+                    .width(16)
+                    .height(16)
+                    .style(|theme: &Theme, _| svg::Style {
+                        color: Some(theme.palette().text),
+                    }),
             )
-            .width(12)
-            .height(12)
             .center_x(Length::Fill)
             .center_y(Length::Fill),
         )
+        .width(30)
+        .height(30)
         .padding(0)
-        .width(14)
-        .height(14)
         .on_press(message)
         .style(move |theme: &Theme, status| {
-            let background = match status {
-                button::Status::Pressed => theme.extended_palette().background.strong.color,
-                _ => color,
-            };
-            let text_color = match status {
-                button::Status::Hovered | button::Status::Pressed => {
-                    Color::from_rgba8(0, 0, 0, 0.55)
-                }
-                _ => Color::TRANSPARENT,
-            };
-
-            button::Style {
-                background: Some(Background::Color(background)),
-                text_color,
-                border: Border {
-                    radius: 999.0.into(),
-                    width: 1.0,
-                    color: Color::from_rgba8(0, 0, 0, 0.12),
-                },
-                ..button::Style::default()
+            let mut style = glass::navigation(theme, status, false);
+            if closes && matches!(status, button::Status::Hovered | button::Status::Pressed) {
+                let opacity = if status == button::Status::Pressed {
+                    0.32
+                } else {
+                    0.2
+                };
+                style.background = Some(theme.palette().danger.scale_alpha(opacity).into());
             }
+            style
         })
     }
 
@@ -5188,11 +5182,19 @@ impl RunConfigManager {
             .into()
     }
 
-    fn view_empty_workspace_content() -> Element<'static, Message> {
+    fn view_empty_workspace_content(&self) -> Element<'static, Message> {
         container(
             column![
-                text("No sessions in this workspace").size(15),
-                text("Select a session from the left list to open it here.").size(12),
+                text("No sessions in this workspace")
+                    .font(glass::DISPLAY_FONT)
+                    .size(24),
+                text(if self.sessions.is_empty() {
+                    "Run a configuration to see its output here."
+                } else {
+                    "Select a session from the left list to open it here."
+                })
+                .size(12)
+                .style(glass::muted),
             ]
             .spacing(6)
             .align_x(Alignment::Center),
@@ -5201,7 +5203,7 @@ impl RunConfigManager {
         .height(Length::Fill)
         .center_x(Length::Fill)
         .center_y(Length::Fill)
-        .style(empty_workspace_content_style)
+        .style(glass::panel)
         .into()
     }
 
@@ -5215,10 +5217,13 @@ impl RunConfigManager {
             .iter()
             .any(|session| !session.is_running && session.exit_code.is_some_and(|code| code != 0));
 
-        let mut header = row![text("Sessions").size(13), Space::new().width(Length::Fill)]
-            .spacing(3)
-            .align_y(Alignment::Center)
-            .padding([0, 8]);
+        let mut header = row![
+            text("SESSIONS").font(glass::DISPLAY_FONT).size(19),
+            Space::new().width(Length::Fill)
+        ]
+        .spacing(3)
+        .align_y(Alignment::Center)
+        .padding([0, 8]);
 
         if !self.sessions.is_empty() {
             header = header
@@ -5291,6 +5296,7 @@ impl RunConfigManager {
         }
 
         let list = scrollable(list)
+            .style(style::scrollable_style)
             .direction(scrollable::Direction::Vertical(
                 scrollable::Scrollbar::new()
                     .width(4.0)
@@ -5303,7 +5309,7 @@ impl RunConfigManager {
             .width(Length::Fixed(260.0))
             .height(Length::Fill)
             .padding([8, 6])
-            .style(session_list_panel_style)
+            .style(glass::panel)
             .into()
     }
 
@@ -5452,6 +5458,7 @@ impl RunConfigManager {
     ) -> Element<'static, Message> {
         let icon = container(
             svg(svg::Handle::from_memory(icon))
+                .opacity(if is_active { 1.0_f32 } else { 0.35 })
                 .width(12)
                 .height(12)
                 .style(move |theme: &Theme, _status| {
@@ -5480,86 +5487,76 @@ impl RunConfigManager {
         let configuration_split: Element<'a, Message> = pane_grid::PaneGrid::new(
             &self.configuration_layout,
             move |_pane_id, pane, _is_maximized| {
-                let (title, body): (&str, Element<'a, Message>) = match pane {
-                    ConfigurationScreenPane::Configurations => (
-                        "Configurations",
-                        mouse_area(
-                            column![view_configuration_list(
-                                &self.configurations,
-                                self.selected_config_index,
-                                name_max_width,
-                                self.drag.dragging_configuration_index,
-                                self.drag.hovered_configuration_target,
-                            ),]
-                            .width(Length::Fill)
-                            .height(Length::Fill),
-                        )
-                        .on_enter(Message::EditorFocusAreaChanged(false))
-                        .into(),
+                let body: Element<'a, Message> = match pane {
+                    ConfigurationScreenPane::Configurations => view_configuration_list(
+                        &self.configurations,
+                        self.selected_config_index,
+                        name_max_width,
+                        self.configuration_ui.actions_for,
+                        self.drag.dragging_configuration_index,
+                        self.drag.hovered_configuration_target,
                     ),
-                    ConfigurationScreenPane::Editor => (
-                        "Editor",
-                        mouse_area(
-                            scrollable(
-                                container(view_configuration_editor(
-                                    &self.configurations,
-                                    self.selected_config_index,
-                                    env_bulk_text,
-                                    EditorLoadingState {
-                                        detecting_candidates: self.is_detecting_candidates,
-                                        file_dialog: FileDialogLoadingState {
-                                            folder: self.file_dialog.is_loading_folder,
-                                            script_file: self.file_dialog.is_loading_script_file,
-                                            interpreter: self.file_dialog.is_loading_interpreter,
-                                            kotlin_jar: self.file_dialog.is_loading_kotlin_jar,
-                                            kotlin_jdk: self.file_dialog.is_loading_kotlin_jdk,
-                                            spring_boot_jar: self
-                                                .file_dialog
-                                                .is_loading_spring_boot_jar,
-                                            spring_boot_jdk: self
-                                                .file_dialog
-                                                .is_loading_spring_boot_jdk,
-                                        },
-                                        node: NodeLoadingState {
-                                            scripts: self.node_ui.is_loading_node_scripts,
-                                            project_directory: self
-                                                .node_ui
-                                                .is_loading_project_directory,
-                                        },
-                                    },
-                                    &self.editor_select_state,
-                                    &self.available_node_runtimes,
-                                    &self.available_jdks,
-                                    &self.configuration_ui.script_editor,
-                                ))
-                                .width(Length::Fill)
-                                .height(Length::Shrink),
-                            )
-                            .direction(scrollable::Direction::Vertical(
-                                scrollable::Scrollbar::default()
-                                    .width(4)
-                                    .scroller_width(4.0)
-                                    .spacing(2.0),
-                            ))
-                            .width(Length::Fill)
-                            .height(Length::Fill),
-                        )
-                        .on_enter(Message::EditorFocusAreaChanged(true))
-                        .on_exit(Message::EditorFocusAreaChanged(false))
-                        .into(),
-                    ),
+                    ConfigurationScreenPane::Editor => container(view_configuration_editor(
+                        &self.configurations,
+                        self.selected_config_index,
+                        env_bulk_text,
+                        EditorLoadingState {
+                            detecting_candidates: self.is_detecting_candidates,
+                            file_dialog: FileDialogLoadingState {
+                                folder: self.file_dialog.is_loading_folder,
+                                script_file: self.file_dialog.is_loading_script_file,
+                                interpreter: self.file_dialog.is_loading_interpreter,
+                                kotlin_jar: self.file_dialog.is_loading_kotlin_jar,
+                                kotlin_jdk: self.file_dialog.is_loading_kotlin_jdk,
+                                spring_boot_jar: self.file_dialog.is_loading_spring_boot_jar,
+                                spring_boot_jdk: self.file_dialog.is_loading_spring_boot_jdk,
+                            },
+                            node: NodeLoadingState {
+                                scripts: self.node_ui.is_loading_node_scripts,
+                                project_directory: self.node_ui.is_loading_project_directory,
+                            },
+                        },
+                        &self.editor_select_state,
+                        &self.available_node_runtimes,
+                        &self.available_jdks,
+                        &self.configuration_ui.script_editor,
+                    ))
+                    .id(CONFIGURATION_EDITOR_ID)
+                    .into(),
                 };
 
-                let header_actions = match pane {
-                    ConfigurationScreenPane::Configurations => Some(view_toolbar()),
-                    ConfigurationScreenPane::Editor => None,
+                let content = match pane {
+                    ConfigurationScreenPane::Configurations => {
+                        let header = row![
+                            text("Library").font(glass::SECTION_FONT).size(19),
+                            Space::new().width(Length::Fill),
+                            text(self.configurations.len().to_string())
+                                .font(crate::D2CODING)
+                                .size(16)
+                        ]
+                        .align_y(Alignment::Center);
+                        column![header, body, view_toolbar()]
+                            .spacing(10)
+                            .padding(CONFIGURATION_PANEL_INSET)
+                    }
+                    ConfigurationScreenPane::Editor => column![
+                        container(self.view_editor_header())
+                            .width(Length::Fill)
+                            .padding([13, 16])
+                            .style(glass::header_band),
+                        container(body)
+                            .width(Length::Fill)
+                            .height(Length::Fill)
+                            .padding(CONFIGURATION_PANEL_INSET)
+                    ],
                 };
-
-                pane_grid::Content::new(Self::view_configuration_panel_shell(
-                    title,
-                    header_actions,
-                    body,
-                ))
+                pane_grid::Content::new(
+                    container(content.width(Length::Fill).height(Length::Fill))
+                        .width(Length::Fill)
+                        .height(Length::Fill)
+                        .padding(1)
+                        .style(glass::panel),
+                )
                 .style(move |_theme: &Theme| container::Style::default())
             },
         )
@@ -5586,7 +5583,7 @@ impl RunConfigManager {
         );
 
         let workspace_body: Element<'_, Message> = if current_tab.session_count() == 0 {
-            Self::view_empty_workspace_content()
+            self.view_empty_workspace_content()
         } else {
             view_pane_layout(
                 &current_tab.pane_layout,
@@ -5601,27 +5598,13 @@ impl RunConfigManager {
         let tab_bar_island = container(workspace_tab_bar)
             .width(Length::Fill)
             .padding([6, 8])
-            .style(workspace_tab_bar_island_style);
+            .style(glass::panel);
 
-        let content_island = container(
-            container(workspace_body)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .style(workspace_content_surface_style),
-        )
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .padding(0)
-        .style(workspace_content_island_style);
-
-        let tab_pane_area: Element<'_, Message> = column![
-            tab_bar_island,
-            content_island.width(Length::Fill).height(Length::Fill),
-        ]
-        .spacing(8)
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+        let tab_pane_area: Element<'_, Message> = column![tab_bar_island, workspace_body]
+            .spacing(8)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .into();
 
         let content = row![self.view_session_list_panel(), tab_pane_area]
             .spacing(10)
@@ -5655,6 +5638,23 @@ impl RunConfigManager {
 
     /// 마우스 이벤트 구독 (드래그 앤 드롭용)
     pub fn subscription(&self) -> Subscription<Message> {
+        let actions_dismiss =
+            self.configuration_ui
+                .actions_for
+                .map_or_else(Subscription::none, |id| {
+                    event::listen_with(|event, _, _| match event {
+                        Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left))
+                        | Event::Touch(iced::touch::Event::FingerLifted { .. })
+                        | Event::Keyboard(keyboard::Event::KeyPressed {
+                            key: keyboard::Key::Named(keyboard::key::Named::Escape),
+                            ..
+                        })
+                        | Event::Window(window::Event::Unfocused) => Some(()),
+                        _ => None,
+                    })
+                    .with(id)
+                    .map(|(id, ())| Message::DismissConfigurationActions(id))
+                });
         let cursor_subscription = if self.drag.is_dragging_pane
             || self.drag.pending_configuration_index.is_some()
             || self.drag.dragging_configuration_index.is_some()
@@ -5682,13 +5682,8 @@ impl RunConfigManager {
             Subscription::none()
         };
 
-        // There is no stable app-level API here to ask whether the focused
-        // widget belongs to the editor pane. We use the editor pane hover area
-        // as a practical guard so Tab does not affect the whole screen.
-        // 모달이 하나라도 열려 있으면 비활성 — Tab이 backdrop 뒤 에디터 input으로
-        // focus를 옮겨 이후 타이핑이 보이지 않는 input에 들어가는 것을 막는다.
         let editor_focus_subscription = if matches!(self.current_view, ViewMode::Configuration)
-            && self.configuration_ui.editor_focus_area_active
+            && self.selected_config_index.is_some()
             && !self.any_modal_open()
         {
             event::listen_with(|event, status, _id| match event {
@@ -5940,6 +5935,7 @@ impl RunConfigManager {
         };
 
         Subscription::batch([
+            actions_dismiss,
             cursor_subscription,
             configuration_release_subscription,
             mcp_subscription,
@@ -6014,9 +6010,12 @@ impl RunConfigManager {
                 show_environment: modal.show_environment,
                 max_output_lines_text: &modal.max_output_lines_text,
                 default_auto_scroll: modal.default_auto_scroll,
+                accent_color: modal.accent_color,
+                light_mode: modal.light_mode,
                 auto_check_updates: modal.auto_check_updates,
                 mcp_enabled: modal.mcp_enabled,
                 mcp_port_text: &modal.mcp_port_text,
+                mcp_port_hint: Self::mcp_port_hint(&modal.mcp_port_text, self.mcp_port),
                 mcp_permission: modal.mcp_permission,
                 mcp_expose_env_values: modal.mcp_expose_env_values,
                 mcp_connection_guide_expanded: modal.mcp_connection_guide_expanded,

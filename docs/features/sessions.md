@@ -126,7 +126,7 @@
 
 - **Where**: Sessions → pane 상단 검색바
 - **Aliases**: 검색, 찾기, 검색이 안 돼, 필터, 정규식, 다음 찾기, find, search, grep, regex, filter lines, Cmd+F
-- **UI strings**: "Find in output...", "bad regex", "0/0", "Previous match (Shift+Enter)", "Next match (Enter)", "Regex (case-insensitive)", "Show only matching lines", "Close search (Esc)", "No lines match "
+- **UI strings**: "Find in output...", "bad regex", "No matches", "Previous match (Shift+Enter)", "Next match (Enter)", "Regex (case-insensitive)", "Show only matching lines", "Close search (Esc)", "No lines match "
 - **Controls**: `ICON_SEARCH` → `Message::OpenSessionSearch` / `Message::CloseSessionSearch`; 입력 → `Message::SessionSearchChanged` / `handle_session_search_changed`; "<" / ">" → `Message::SessionSearchPrev` / `Message::SessionSearchNext` → `handle_session_search_step`; ".*" → `Message::ToggleSessionSearchRegex`; "filter" → `Message::ToggleSessionSearchFilter`; "x" → `Message::CloseSessionSearch`; Cmd+F → `Message::OpenSearchInActivePane`; Enter/Shift+Enter → `Message::SearchNextInActivePane` / `Message::SearchPrevInActivePane`; Esc → `Message::CloseActiveBar`
 - **Code path**:
   - UI: `src/views/pane_view.rs` → `view_session_search_bar`, `glyph_button`; `src/views/terminal.rs` → `prepare_lines`, `render_line_highlights`

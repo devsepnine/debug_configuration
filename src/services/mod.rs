@@ -20,7 +20,7 @@ pub use mcp::{
 };
 pub use self_update::{RelaunchPlan, cleanup_stale_update_artifacts, download_and_apply};
 pub use storage::{
-    AppSettings, export_configurations, export_text, import_configurations, load_or_migrate_store,
-    load_settings, save_settings, save_to_store,
+    AccentColor, AppSettings, export_configurations, export_text, import_configurations,
+    load_or_migrate_store, load_settings, save_settings, save_to_store,
 };
 pub use update_check::{CURRENT_VERSION, UpdateDownload, UpdateOutcome, check_latest_release};

@@ -1,9 +1,10 @@
 use crate::messages::Message;
 use crate::models::{RunSession, SearchMatch};
+use crate::widgets::style::BORDER_RADIUS;
 use iced::{
     Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Theme, border, keyboard,
     mouse,
-    widget::{Canvas, canvas, container},
+    widget::{Canvas, Space, canvas, container, stack},
     window,
 };
 use std::collections::{HashMap, HashSet};
@@ -33,18 +34,6 @@ const HORIZONTAL_PADDING: f32 = 10.0;
 /// 실행 중인 pane과 한눈에 구분될 만큼만 살짝 어둡게 한다.
 const ENDED_SESSION_DIM_ALPHA: f32 = 0.15;
 
-/// 검정을 `alpha`로 src-over 합성한 것과 동일하게 RGB를 어둡게 한다
-/// (channel × (1-α), α 불변). 캔버스 dim 오버레이가 못 덮는 컨테이너 패딩
-/// 영역의 밝기를 오버레이 결과와 정확히 맞추기 위한 것.
-fn dim_toward_black(base: Color, alpha: f32) -> Color {
-    Color {
-        r: base.r * (1.0 - alpha),
-        g: base.g * (1.0 - alpha),
-        b: base.b * (1.0 - alpha),
-        a: base.a,
-    }
-}
-
 /// D2 Coding 12pt 기준 실제 문자 너비 (픽셀)
 /// 런타임에 ttf-parser로 정확히 계산됨
 fn get_char_width() -> f32 {
@@ -66,9 +55,6 @@ const SCROLLBAR_HIT_PADDING: f32 = 5.0;
 /// 스크롤바 thumb의 최소 높이(px). 대량 버퍼(예: 5만 줄)에서 (가시/전체) 비율로만 계산하면
 /// thumb이 1px 미만으로 사라져 보이지도 잡히지도 않는다. 브라우저처럼 하한을 둔다.
 const MIN_SCROLLBAR_THUMB: f32 = 24.0;
-
-/// 텍스트 색상
-const TEXT_COLOR: Color = Color::WHITE;
 
 // ============================================================================
 // Canvas State
@@ -195,8 +181,6 @@ struct TerminalCanvas<'a> {
     /// — 키보드 이벤트는 위젯 라우팅 없이 열려 있는 모든 canvas에 전달되므로, 선택이 남은
     /// pane이 여럿이면 Cmd+C가 여러 개의 복사를 발행해 방금 드래그한 내용을 덮어쓴다.
     is_focused: bool,
-    /// 종료된 세션 여부. draw()가 마지막에 반투명 검정을 덮어 전체를 살짝 어둡게 한다.
-    dimmed: bool,
 }
 
 /// 터미널에 렌더링할 한 줄. 대부분은 세션 버퍼를 빌려(zero-copy) 클론 비용을 없앤다.
@@ -819,7 +803,6 @@ impl<'a> canvas::Program<Message> for TerminalCanvas<'a> {
         let visible_lines = Self::f32_floor_to_usize(Self::calculate_visible_lines(bounds.height));
 
         // theme에서 색상들 가져오기
-        let url_color = theme.extended_palette().primary.base.color;
         let selection_color = {
             let base = theme.extended_palette().primary.weak.color;
             iced::Color {
@@ -853,7 +836,7 @@ impl<'a> canvas::Program<Message> for TerminalCanvas<'a> {
             char_width,
             selection_color,
         );
-        self.render_lines(&mut frame, state, max_chars, visible_lines, url_color);
+        self.render_lines(&mut frame, state, max_chars, visible_lines, theme);
         self.render_scrollbar(
             &mut frame,
             state,
@@ -862,17 +845,6 @@ impl<'a> canvas::Program<Message> for TerminalCanvas<'a> {
             visible_lines,
             scrollbar_color,
         );
-
-        // 종료된 세션은 맨 위에 반투명 검정을 덮어 실행 중 pane과 한눈에 구분한다.
-        if self.dimmed {
-            frame.fill(
-                &canvas::Path::rectangle(Point::ORIGIN, bounds.size()),
-                Color {
-                    a: ENDED_SESSION_DIM_ALPHA,
-                    ..Color::BLACK
-                },
-            );
-        }
 
         vec![frame.into_geometry()]
     }
@@ -1687,7 +1659,7 @@ impl<'a> TerminalCanvas<'a> {
         state: &ScrollState,
         max_chars: usize,
         visible_lines: usize,
-        url_color: Color,
+        theme: &Theme,
     ) {
         let partial_offset = state.offset.fract();
         let target_start_line = Self::f32_floor_to_usize(state.offset);
@@ -1716,13 +1688,9 @@ impl<'a> TerminalCanvas<'a> {
 
             // 라인 렌더링 (빈 줄 여부는 String 결합 없이 세그먼트 직접 검사)
             if segments.iter().all(|s| s.text.is_empty()) {
-                Self::render_empty_line(
-                    frame,
-                    current_wrapped_line,
-                    target_start_line,
-                    &mut rendered_lines,
-                    partial_offset,
-                );
+                if current_wrapped_line >= target_start_line {
+                    rendered_lines += 1;
+                }
                 current_wrapped_line += 1;
             } else {
                 self.render_wrapped_line(
@@ -1734,7 +1702,7 @@ impl<'a> TerminalCanvas<'a> {
                     visible_lines,
                     &mut rendered_lines,
                     partial_offset,
-                    url_color,
+                    theme,
                 );
                 current_wrapped_line += wrapped_count;
             }
@@ -1743,31 +1711,6 @@ impl<'a> TerminalCanvas<'a> {
             if rendered_lines >= visible_lines + 2 {
                 break;
             }
-        }
-    }
-
-    /// 빈 라인 렌더링
-    fn render_empty_line(
-        frame: &mut canvas::Frame,
-        current_wrapped_line: usize,
-        target_start_line: usize,
-        rendered_lines: &mut usize,
-        partial_offset: f32,
-    ) {
-        if current_wrapped_line >= target_start_line {
-            let y = (Self::usize_to_f32(*rendered_lines) - partial_offset) * LINE_HEIGHT;
-            // 픽셀 경계에 정렬하여 Windows에서 텍스트 찌그러짐 방지
-            let y_aligned = y.round();
-            frame.fill_text(canvas::Text {
-                content: String::new(),
-                position: Point::new(HORIZONTAL_PADDING, y_aligned + HORIZONTAL_PADDING),
-                color: TEXT_COLOR,
-                size: FONT_SIZE.into(),
-                font: FONT,
-                line_height: iced::widget::text::LineHeight::Absolute(LINE_HEIGHT.into()),
-                ..canvas::Text::default()
-            });
-            *rendered_lines += 1;
         }
     }
 
@@ -1785,7 +1728,7 @@ impl<'a> TerminalCanvas<'a> {
         visible_lines: usize,
         rendered_lines: &mut usize,
         partial_offset: f32,
-        url_color: Color,
+        theme: &Theme,
     ) {
         let line: String = segments.iter().map(|s| s.text.as_str()).collect();
         let line_urls = Self::urls_in_line(&line);
@@ -1810,7 +1753,7 @@ impl<'a> TerminalCanvas<'a> {
                     *chunk_end,
                     y_aligned,
                     char_width,
-                    url_color,
+                    theme,
                 );
                 *rendered_lines += 1;
             }
@@ -1926,7 +1869,7 @@ impl<'a> TerminalCanvas<'a> {
         chunk_end: usize,
         y_aligned: f32,
         char_width: f32,
-        url_color: Color,
+        theme: &Theme,
     ) {
         let mut x_offset = 0.0;
         let mut char_offset = chunk_start;
@@ -1952,7 +1895,7 @@ impl<'a> TerminalCanvas<'a> {
                             color_segment,
                             &overlap_text,
                             is_url,
-                            url_color,
+                            theme,
                             y_aligned,
                             x_offset,
                             char_width,
@@ -1976,15 +1919,20 @@ impl<'a> TerminalCanvas<'a> {
         color_segment: &crate::ansi::TextSegment,
         text: &str,
         is_url: bool,
-        url_color: Color,
+        theme: &Theme,
         y_aligned: f32,
         x_offset: f32,
         char_width: f32,
     ) -> f32 {
         let text_color = if is_url {
-            url_color
+            theme.palette().primary
+        } else if theme.extended_palette().is_dark {
+            color_segment.foreground.unwrap_or(theme.palette().text)
         } else {
-            color_segment.foreground.unwrap_or(TEXT_COLOR)
+            let surface = theme.extended_palette().background.weaker;
+            color_segment.foreground.map_or(surface.text, |color| {
+                iced::theme::palette::readable(surface.color, color)
+            })
         };
         let text_position = Point::new(
             HORIZONTAL_PADDING + x_offset,
@@ -2088,7 +2036,6 @@ pub fn view_terminal_for_session(
     is_focused: bool,
 ) -> Element<'_, Message> {
     let (lines, highlights, scroll_target_row) = prepare_lines(session);
-    let dimmed = !session.is_running;
 
     let canvas = Canvas::new(TerminalCanvas {
         lines,
@@ -2102,44 +2049,41 @@ pub fn view_terminal_for_session(
         last_line_id: session.output_lines.back().map(|(id, _)| *id),
         render_key: render_key_for(session),
         is_focused,
-        dimmed,
     })
     .width(Length::Fill)
     .height(Length::Fill);
 
-    container(canvas)
+    let corners = border::Radius::default().bottom(BORDER_RADIUS);
+    let surface = container(canvas)
         .width(Length::Fill)
         .height(Length::Fill)
         .padding(HORIZONTAL_PADDING)
         .style(move |theme: &Theme| {
             let base = theme.extended_palette().background.weaker.color;
-            // 캔버스의 dim 오버레이(검정 α 합성)와 같은 비율로 배경을 어둡게 해
-            // 패딩 영역과 캔버스 영역의 밝기를 맞춘다.
-            let bg_color = if dimmed {
-                dim_toward_black(base, ENDED_SESSION_DIM_ALPHA)
-            } else {
-                base
-            };
-            let background = if is_dragging {
-                iced::Color {
-                    r: bg_color.r,
-                    g: bg_color.g,
-                    b: bg_color.b,
-                    a: 0.5,
-                }
-            } else {
-                bg_color
-            };
-            container::Style {
-                background: Some(background.into()),
-                border: Border {
-                    radius: border::Radius::default().bottom(4.0),
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            }
-        })
-        .into()
+            container::Style::default()
+                .background(if is_dragging {
+                    base.scale_alpha(0.5)
+                } else {
+                    base
+                })
+                .border(Border::default().rounded(corners))
+        });
+
+    // 캔버스와 패딩을 같은 층에서 한 번만 어둡게 해야 둘 사이에 음영 경계가 생기지 않는다.
+    let mut layers = stack![surface];
+    if !session.is_running {
+        layers = layers.push(
+            container(Space::new())
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(move |_| {
+                    container::Style::default()
+                        .background(Color::BLACK.scale_alpha(ENDED_SESSION_DIM_ALPHA))
+                        .border(Border::default().rounded(corners))
+                }),
+        );
+    }
+    layers.into()
 }
 
 /// 세션에서 표시할 라인 + 라인별 검색 하이라이트 종류 준비.
@@ -2247,19 +2191,6 @@ mod tests {
     use crate::ansi::TextSegment;
     use iced::Size;
     use iced::widget::canvas::Program as _;
-
-    /// 종료 세션 dim: 배경 RGB 스케일이 캔버스 검정 오버레이의 src-over 합성
-    /// 결과와 일치해야 패딩 영역과 캔버스 영역의 밝기가 맞는다.
-    #[test]
-    fn dim_toward_black_matches_black_overlay_composite() {
-        let base = Color::from_rgb(0.3, 0.5, 0.7);
-        let dimmed = dim_toward_black(base, ENDED_SESSION_DIM_ALPHA);
-        // src-over: result = src×α + dst×(1-α), src = 검정(0).
-        for (got, dst) in [(dimmed.r, base.r), (dimmed.g, base.g), (dimmed.b, base.b)] {
-            assert!((got - dst * (1.0 - ENDED_SESSION_DIM_ALPHA)).abs() < 1e-6);
-        }
-        assert_eq!(dimmed.a, base.a, "알파(배경 투명도)는 유지");
-    }
 
     // ---- 검색 점프 앵커: prepare_lines의 line_id → canvas 행 해석 ----
 
@@ -2422,7 +2353,6 @@ mod tests {
                 last_line_id: None,
                 render_key: RenderKey::default(),
                 is_focused: true,
-                dimmed: false,
             },
             id,
         )
@@ -2597,7 +2527,6 @@ mod tests {
             last_line_id: None,
             render_key: RenderKey::default(),
             is_focused: true,
-            dimmed: false,
         };
         let bounds = test_bounds();
         let mut state = ready_state(id);
@@ -2675,7 +2604,6 @@ mod tests {
                 query: String::new(),
             },
             is_focused: true,
-            dimmed: false,
         }
     }
 

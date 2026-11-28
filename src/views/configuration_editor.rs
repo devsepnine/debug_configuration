@@ -4,21 +4,24 @@ use crate::models::{
     KotlinLaunchMode, KotlinLaunchModeType, NodeCommand, PackageManager, RunConfiguration,
     SpringBootBuildTool, duplicate_key_indices,
 };
-use crate::services::McpPermission;
+use crate::services::{AccentColor, McpPermission};
 use crate::utils::{
     ICON_CLOSE, ICON_COPY, ICON_DELETE, ICON_EDIT, ICON_FOLDER_OPEN, ICON_REFRESH, to_relative_path,
 };
+use crate::views::glass;
+use crate::widgets::style::{self, BORDER_RADIUS};
 use iced::widget::scrollable;
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Theme,
-    alignment::{Horizontal, Vertical},
     widget::{
-        Column, Space, button, center, checkbox, column, combo_box, container, opaque, row, svg,
-        text, text_editor, text_input,
+        Column, Space, button, center, checkbox, column, combo_box, container, opaque, radio, row,
+        svg, text, text_editor, text_input,
     },
 };
 use std::fmt::Display;
 use uuid::Uuid;
+
+const FIELD_LABEL_WIDTH: f32 = 116.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct EditorLoadingState {
@@ -149,13 +152,10 @@ pub fn view_configuration_editor<'a>(
     available_jdks: &'a [(String, String)],
     script_editor: &'a text_editor::Content,
 ) -> Element<'a, Message> {
-    let Some(index) = selected_config_index else {
-        return view_empty_configuration_editor();
+    let Some(index) = selected_config_index.filter(|&index| index < configurations.len()) else {
+        return view_empty_configuration_editor(configurations.is_empty());
     };
-    let Some(config) = configurations.get(index) else {
-        return view_empty_configuration_editor();
-    };
-
+    let config = &configurations[index];
     let type_specific_fields = match &config.type_data {
         ConfigTypeData::Application { command, arguments } => {
             view_application_fields(command, arguments)
@@ -274,29 +274,50 @@ pub fn view_configuration_editor<'a>(
             ));
     }
 
-    sections
-        .padding(Padding::new(0.0).right(10.0).bottom(14.0))
+    scrollable(sections.padding(Padding::new(0.0).right(10.0).bottom(14.0)))
+        .style(style::scrollable_style)
+        .direction(scrollable::Direction::Vertical(
+            scrollable::Scrollbar::default()
+                .width(4)
+                .scroller_width(4.0)
+                .spacing(2.0),
+        ))
+        .width(Length::Fill)
+        .height(Length::Fill)
         .into()
 }
 
-fn view_empty_configuration_editor() -> Element<'static, Message> {
+fn view_empty_configuration_editor(is_empty: bool) -> Element<'static, Message> {
+    if !is_empty {
+        return center(
+            text("Select a configuration to edit.")
+                .size(15)
+                .style(glass::muted),
+        )
+        .into();
+    }
+    let actions = row![
+        button(text("Add configuration").size(14))
+            .padding([8, 14])
+            .style(glass::launch_button)
+            .on_press(Message::AddConfiguration),
+        button(text("Import from file").size(14))
+            .padding([8, 14])
+            .style(glass::secondary)
+            .on_press(Message::ImportConfigurations),
+    ]
+    .spacing(8)
+    .wrap();
     container(
         column![
-            text("Configuration Details")
-                .size(17)
-                .color(Color::from_rgba8(255, 255, 255, 0.82)),
-            Space::new().height(8),
-            text("Select a configuration from the list to edit its command,\nworking directory, and environment.")
-                .size(14)
-                .align_x(Horizontal::Center)
-                .align_y(Vertical::Center)
-                .color(Color::from_rgba8(255, 255, 255, 0.56)),
+            text("Create your first configuration")
+                .font(glass::DISPLAY_FONT)
+                .size(31),
+            actions
         ]
-        .align_x(Alignment::Center),
+        .spacing(16),
     )
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .center_x(Length::Fill)
+    .padding(12)
     .center_y(Length::Fill)
     .into()
 }
@@ -304,7 +325,10 @@ fn view_empty_configuration_editor() -> Element<'static, Message> {
 fn view_section_block<'a>(title: &'a str, content: Element<'a, Message>) -> Element<'a, Message> {
     column![
         row![
-            text(title).size(12),
+            text(title)
+                .font(glass::SECTION_FONT)
+                .size(15)
+                .style(glass::muted),
             Space::new().width(Length::Fixed(10.0)),
             container(Space::new().height(1))
                 .width(Length::Fill)
@@ -323,30 +347,12 @@ fn view_editor_row<'a>(
     input: Element<'a, Message>,
 ) -> iced::widget::Row<'a, Message> {
     row![
-        container(text(label).size(12).style(editor_label_style)).width(Length::Fixed(136.0)),
+        container(text(label).size(12).style(glass::muted)).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         container(input).width(Length::Fill)
     ]
     .spacing(12)
     .align_y(Alignment::Center)
     .width(Length::Fill)
-}
-
-fn editor_label_style(theme: &Theme) -> text::Style {
-    text::Style {
-        color: Some(Color {
-            a: 0.58,
-            ..theme.extended_palette().background.base.text
-        }),
-    }
-}
-
-fn muted_text_style(theme: &Theme) -> text::Style {
-    text::Style {
-        color: Some(Color {
-            a: 0.48,
-            ..theme.extended_palette().background.base.text
-        }),
-    }
 }
 
 fn divider_style(theme: &Theme) -> container::Style {
@@ -361,7 +367,8 @@ fn divider_style(theme: &Theme) -> container::Style {
 
 fn readonly_value(value: &str) -> iced::widget::Container<'_, Message> {
     container(
-        scrollable(text(value).size(13).style(muted_text_style))
+        scrollable(text(value).size(13).style(glass::muted))
+            .style(style::scrollable_style)
             .direction(scrollable::Direction::Horizontal(
                 scrollable::Scrollbar::new()
                     .width(4.0)
@@ -380,7 +387,7 @@ fn editor_input<'a>(placeholder: &'a str, value: &'a str) -> iced::widget::TextI
         .padding([7, 10])
         .size(14)
         .width(Length::Fill)
-        .style(flat_text_input_style)
+        .style(glass::input)
 }
 
 fn editor_combo_box<'a, T, MessageFn>(
@@ -397,62 +404,24 @@ where
         .padding([7, 10])
         .size(14)
         .width(Length::Fill)
-        .input_style(flat_text_input_style)
+        .input_style(glass::input)
+        .menu_style(style::menu_style)
 }
 
-/// `flat_text_input_style`의 text_editor 판 — 같은 배경/보더/포커스 규칙 (icon 필드만 없음).
-fn flat_text_editor_style(theme: &Theme, status: text_editor::Status) -> text_editor::Style {
-    let _palette = theme.extended_palette();
-    let base = Color::from_rgba8(17, 19, 24, 1.0);
-    let line = Color::from_rgba8(255, 255, 255, 0.08);
-    let hover_line = Color::from_rgba8(255, 255, 255, 0.14);
-    let focus_line = Color::from_rgba8(96, 138, 255, 0.72);
-
-    let border_color = match status {
-        text_editor::Status::Active => line,
-        text_editor::Status::Hovered => hover_line,
-        text_editor::Status::Focused { .. } => focus_line,
-        text_editor::Status::Disabled => Color::from_rgba8(255, 255, 255, 0.04),
+fn script_input_style(theme: &Theme, status: text_editor::Status) -> text_editor::Style {
+    let status = match status {
+        text_editor::Status::Active => text_input::Status::Active,
+        text_editor::Status::Hovered => text_input::Status::Hovered,
+        text_editor::Status::Focused { is_hovered } => text_input::Status::Focused { is_hovered },
+        text_editor::Status::Disabled => text_input::Status::Disabled,
     };
-
+    let field = glass::input(theme, status);
     text_editor::Style {
-        background: Background::Color(Color { a: 1.0, ..base }),
-        border: Border {
-            radius: 4.0.into(),
-            width: 1.0,
-            color: border_color,
-        },
-        placeholder: Color::from_rgba8(255, 255, 255, 0.30),
-        value: Color::from_rgba8(255, 255, 255, 0.88),
-        selection: Color::from_rgba8(95, 140, 255, 0.28),
-    }
-}
-
-fn flat_text_input_style(theme: &Theme, status: text_input::Status) -> text_input::Style {
-    let _palette = theme.extended_palette();
-    let base = Color::from_rgba8(17, 19, 24, 1.0);
-    let line = Color::from_rgba8(255, 255, 255, 0.08);
-    let hover_line = Color::from_rgba8(255, 255, 255, 0.14);
-    let focus_line = Color::from_rgba8(96, 138, 255, 0.72);
-
-    let border_color = match status {
-        text_input::Status::Active => line,
-        text_input::Status::Hovered => hover_line,
-        text_input::Status::Focused { .. } => focus_line,
-        text_input::Status::Disabled => Color::from_rgba8(255, 255, 255, 0.04),
-    };
-
-    text_input::Style {
-        background: Background::Color(Color { a: 1.0, ..base }),
-        border: Border {
-            radius: 4.0.into(),
-            width: 1.0,
-            color: border_color,
-        },
-        icon: Color::from_rgba8(255, 255, 255, 0.32),
-        placeholder: Color::from_rgba8(255, 255, 255, 0.30),
-        value: Color::from_rgba8(255, 255, 255, 0.88),
-        selection: Color::from_rgba8(95, 140, 255, 0.28),
+        background: field.background,
+        border: field.border,
+        placeholder: field.placeholder,
+        value: field.value,
+        selection: field.selection,
     }
 }
 
@@ -465,7 +434,7 @@ fn flat_readonly_style(theme: &Theme) -> container::Style {
             ..palette.background.weak.color
         })),
         border: Border {
-            radius: 4.0.into(),
+            radius: BORDER_RADIUS.into(),
             width: 1.0,
             color: Color {
                 a: 0.10,
@@ -473,30 +442,6 @@ fn flat_readonly_style(theme: &Theme) -> container::Style {
             },
         },
         ..container::Style::default()
-    }
-}
-
-fn flat_icon_button_style(_theme: &Theme, status: button::Status) -> button::Style {
-    let subtle = Color::from_rgba8(255, 255, 255, 0.05);
-    let hover = Color::from_rgba8(255, 255, 255, 0.08);
-    let pressed = Color::from_rgba8(57, 84, 148, 0.78);
-
-    let background = match status {
-        button::Status::Active => None,
-        button::Status::Hovered => Some(Background::Color(hover)),
-        button::Status::Pressed => Some(Background::Color(pressed)),
-        button::Status::Disabled => Some(Background::Color(subtle)),
-    };
-
-    button::Style {
-        background,
-        border: Border {
-            radius: 4.0.into(),
-            width: 0.0,
-            color: Color::TRANSPARENT,
-        },
-        text_color: Color::from_rgba8(255, 255, 255, 0.64),
-        ..button::Style::default()
     }
 }
 
@@ -529,22 +474,14 @@ fn view_working_directory_row(
     working_directory: &str,
     is_loading_folder: bool,
 ) -> iced::widget::Row<'_, Message> {
-    let mut browse_btn = icon_button(ICON_FOLDER_OPEN, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_folder {
-        browse_btn = browse_btn.on_press(Message::BrowseWorkingDirectory);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_folder).then_some(Message::BrowseWorkingDirectory),
+    );
 
     row![
-        container(
-            text("Working Directory:")
-                .size(12)
-                .style(editor_label_style)
-        )
-        .width(Length::Fixed(136.0)),
+        container(text("Working Directory:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         editor_input("Working directory path", working_directory)
             .on_input(Message::WorkingDirectoryChanged),
         browse_btn,
@@ -585,7 +522,7 @@ fn view_environment_bulk_input<'a>(env_bulk_text: &'a str, env: &EnvVars) -> Ele
     let input_style: fn(&Theme, text_input::Status) -> text_input::Style = if collides {
         text_input_warn_style
     } else {
-        flat_text_input_style
+        glass::input
     };
     let input_row = row![
         editor_input("KEY1=value1;KEY2=value2;...", env_bulk_text)
@@ -612,7 +549,7 @@ fn view_environment_bulk_input<'a>(env_bulk_text: &'a str, env: &EnvVars) -> Ele
         None
     };
     match hint {
-        Some(hint) => column![input_row, text(hint).size(12).style(muted_text_style)]
+        Some(hint) => column![input_row, text(hint).size(12).style(glass::muted)]
             .spacing(4)
             .width(Length::Fill)
             .into(),
@@ -656,7 +593,7 @@ fn view_compound_fields<'a>(
             Space::new().width(Length::Fill),
             text(candidate.config_type().to_string())
                 .size(11)
-                .style(muted_text_style),
+                .style(glass::muted),
         ]
         .spacing(8)
         .align_y(Alignment::Center)
@@ -678,7 +615,7 @@ fn view_compound_fields<'a>(
             "Tasks:",
             text("Create other configurations first, then add them here.")
                 .size(13)
-                .style(muted_text_style)
+                .style(glass::muted)
                 .into(),
         )
         .into();
@@ -688,6 +625,7 @@ fn view_compound_fields<'a>(
         "(optional) run in a workspace tab named…",
         workspace.unwrap_or(""),
     )
+    .style(glass::input)
     .on_input(Message::CompoundWorkspaceChanged)
     .size(13)
     .padding([6, 10])
@@ -700,7 +638,7 @@ fn view_compound_fields<'a>(
             "{member_count} selected — click to add/remove. Members run together when this compound runs."
         ))
         .size(12)
-        .style(muted_text_style),
+        .style(glass::muted),
         Space::new().height(10),
         rows,
     ]
@@ -734,7 +672,7 @@ fn compound_member_row_style(
             ..palette.background.base.text
         },
         border: Border {
-            radius: 6.0.into(),
+            radius: BORDER_RADIUS.into(),
             width: 1.0,
             color: Color {
                 a: if is_member { 0.0 } else { 0.08 },
@@ -763,8 +701,7 @@ pub struct EnvModalView<'a> {
 /// 외부 클릭은 무시되며 명시적인 OK / Cancel / X 버튼으로만 닫힌다.
 pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
     let header = row![
-        text("Environment Variables").size(15),
-        Space::new().width(Length::Fill),
+        glass::heading("Environment Variables"),
         icon_button(ICON_CLOSE, Some(Message::CancelEnvModal)),
     ]
     .align_y(Alignment::Center)
@@ -789,7 +726,7 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
     let duplicate_hint: Element<'a, Message> = if has_duplicates {
         text("Each key can appear only once.")
             .size(12)
-            .style(muted_text_style)
+            .style(glass::muted)
             .into()
     } else {
         Space::new().into()
@@ -800,7 +737,7 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
         button(text("Cancel").size(13))
             .on_press(Message::CancelEnvModal)
             .padding([6, 16])
-            .style(modal_secondary_button_style),
+            .style(glass::secondary),
         button(text("OK").size(13))
             .on_press_maybe((!has_duplicates).then_some(Message::ConfirmEnvModal))
             .padding([6, 18])
@@ -813,6 +750,7 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
         header,
         Space::new().height(10),
         scrollable(table.padding(Padding::new(0.0).right(8.0)))
+            .style(style::scrollable_style)
             .height(Length::Fill)
             .direction(scrollable::Direction::Vertical(
                 scrollable::Scrollbar::default()
@@ -832,7 +770,7 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
         .max_height(520)
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(modal_dialog_style);
+        .style(glass::dialog);
 
     opaque(
         center(opaque(dialog))
@@ -847,12 +785,15 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
 /// 상태에서 온다. 토큰과 리스너는 Confirm과 무관하게 존재하므로, 실행 중인 서버의 실제
 /// 주소를 보여주는 것이 등록 명령을 복사하는 사용자에게 맞다.
 pub struct SettingsModalView<'a> {
+    pub accent_color: AccentColor,
+    pub light_mode: bool,
     pub show_environment: bool,
     pub max_output_lines_text: &'a str,
     pub default_auto_scroll: bool,
     pub auto_check_updates: bool,
     pub mcp_enabled: bool,
     pub mcp_port_text: &'a str,
+    pub mcp_port_hint: String,
     pub mcp_permission: McpPermission,
     pub mcp_expose_env_values: bool,
     pub mcp_connection_guide_expanded: bool,
@@ -872,8 +813,7 @@ pub struct SettingsModalView<'a> {
 /// 재사용한다. 외부 클릭은 무시되며 OK / Cancel / X 로만 닫힌다.
 pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message> {
     let header = row![
-        text("Settings").size(15),
-        Space::new().width(Length::Fill),
+        glass::heading("Settings"),
         icon_button(ICON_CLOSE, Some(Message::CancelSettingsModal)),
     ]
     .align_y(Alignment::Center)
@@ -885,6 +825,7 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
         // placeholder는 기본값(DEFAULT_MAX_OUTPUT_LINES=50_000) 힌트 — 상수 변경 시 함께 갱신.
         // 입력을 비웠을 때만 노출되며, 모달을 열면 현재값으로 채워진다.
         text_input("50000", props.max_output_lines_text)
+            .style(glass::input)
             .on_input(Message::SettingsMaxLinesChanged)
             .padding([6, 10])
             .size(13)
@@ -895,18 +836,47 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
 
     let token_ready = props.mcp_masked_token.is_some();
     let body = column![
+        column![
+            text("Appearance").size(13),
+            row![
+                radio(
+                    "Dark",
+                    false,
+                    Some(props.light_mode),
+                    Message::SettingsLightModeChanged
+                )
+                .size(20)
+                .spacing(6)
+                .text_size(13),
+                radio(
+                    "Light",
+                    true,
+                    Some(props.light_mode),
+                    Message::SettingsLightModeChanged
+                )
+                .size(20)
+                .spacing(6)
+                .text_size(13)
+            ]
+            .spacing(16)
+        ]
+        .spacing(8),
+        accent_color_picker(props.accent_color, props.light_mode),
         checkbox(props.show_environment)
+            .style(style::checkbox_style)
             .label("Show environment line on run")
             .on_toggle(Message::SettingsToggleEnvironment)
             .size(18)
             .text_size(13),
         max_lines_row,
         checkbox(props.default_auto_scroll)
+            .style(style::checkbox_style)
             .label("Auto-scroll new sessions")
             .on_toggle(Message::SettingsToggleAutoScroll)
             .size(18)
             .text_size(13),
         checkbox(props.auto_check_updates)
+            .style(style::checkbox_style)
             .label("Check for updates on startup")
             .on_toggle(Message::SettingsToggleAutoCheckUpdates)
             .size(18)
@@ -914,6 +884,7 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
         Space::new().height(4),
         settings_section_label("AI (MCP)"),
         checkbox(props.mcp_enabled)
+            .style(style::checkbox_style)
             .label("Enable local MCP server")
             .on_toggle(Message::SettingsToggleMcpEnabled)
             .size(18)
@@ -923,8 +894,9 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
              http://127.0.0.1. Requires the token below.",
         ),
         mcp_permission_row(props.mcp_permission),
-        mcp_port_row(props.mcp_port_text),
+        mcp_port_row(props.mcp_port_text, props.mcp_port_hint),
         checkbox(props.mcp_expose_env_values)
+            .style(style::checkbox_style)
             .label("Expose environment variable values")
             .on_toggle(Message::SettingsToggleMcpExposeEnv)
             .size(18)
@@ -946,11 +918,11 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
         button(text("Cancel").size(13))
             .on_press(Message::CancelSettingsModal)
             .padding([6, 16])
-            .style(modal_secondary_button_style),
+            .style(glass::secondary),
         button(text("Apply").size(13))
             .on_press_maybe(props.can_apply.then_some(Message::ApplySettingsModal))
             .padding([6, 16])
-            .style(modal_secondary_button_style),
+            .style(glass::secondary),
         button(text("OK").size(13))
             .on_press(Message::ConfirmSettingsModal)
             .padding([6, 18])
@@ -963,6 +935,7 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
         header,
         Space::new().height(18),
         scrollable(body.padding(Padding::new(0.0).right(10.0)))
+            .style(style::scrollable_style)
             .height(Length::Fill)
             .direction(scrollable::Direction::Vertical(
                 scrollable::Scrollbar::default()
@@ -982,7 +955,7 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
         .max_height(600)
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(modal_dialog_style);
+        .style(glass::dialog);
 
     opaque(
         center(opaque(dialog))
@@ -991,20 +964,47 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
     )
 }
 
+fn accent_color_picker(selected: AccentColor, light_mode: bool) -> Element<'static, Message> {
+    let options = AccentColor::ALL.into_iter().map(|accent| {
+        let (name, color) = accent.swatch(light_mode);
+        radio(
+            name,
+            accent,
+            Some(selected),
+            Message::SettingsAccentColorChanged,
+        )
+        .size(20)
+        .spacing(6)
+        .text_size(13)
+        .style(move |theme: &Theme, status| radio::Style {
+            border_color: color,
+            dot_color: theme.palette().background,
+            background: color
+                .scale_alpha(match status {
+                    radio::Status::Hovered { .. } => 1.0,
+                    radio::Status::Active { .. } => 0.85,
+                })
+                .into(),
+            ..radio::default(theme, status)
+        })
+        .into()
+    });
+    column![
+        text("Accent color").size(13),
+        row(options).spacing(14).wrap()
+    ]
+    .spacing(8)
+    .into()
+}
+
 /// 설정 모달 안의 섹션 구분 라벨.
 fn settings_section_label(title: &str) -> Element<'_, Message> {
-    text(title)
-        .size(11)
-        .color(Color::from_rgba8(255, 255, 255, 0.45))
-        .into()
+    text(title).size(11).style(glass::muted).into()
 }
 
 /// 토글 아래 붙는 설명 한 줄. 권한이 무엇을 허용하는지 앱에서 바로 읽히게 한다.
 fn settings_hint(body: &str) -> Element<'_, Message> {
-    text(body)
-        .size(11)
-        .color(Color::from_rgba8(255, 255, 255, 0.45))
-        .into()
+    text(body).size(11).style(glass::muted).into()
 }
 
 /// 라벨 + 우측 컨트롤 한 줄 (Max output lines row와 같은 배치).
@@ -1029,24 +1029,30 @@ fn mcp_permission_row(current: McpPermission) -> Element<'static, Message> {
     for permission in McpPermission::ALL {
         let entry = button(text(permission.label()).size(12)).padding([5, 10]);
         selector = selector.push(if permission == current {
-            entry.style(modal_primary_button_style)
+            entry.style(|theme, status| glass::navigation(theme, status, true))
         } else {
             entry
                 .on_press(Message::SettingsMcpPermissionChanged(permission))
-                .style(modal_secondary_button_style)
+                .style(glass::secondary)
         });
     }
     settings_field_row("Permission", selector)
 }
 
-fn mcp_port_row(port_text: &str) -> Element<'_, Message> {
+fn mcp_port_row(port_text: &str, hint: String) -> Element<'_, Message> {
     // placeholder는 기본 포트 힌트 — services::mcp::DEFAULT_PORT 변경 시 함께 갱신.
     let input = text_input("47355", port_text)
+        .style(glass::input)
         .on_input(Message::SettingsMcpPortChanged)
         .padding([6, 10])
         .size(13)
         .width(Length::Fixed(140.0));
-    settings_field_row("Port", input)
+    column![
+        settings_field_row("Port", input),
+        text(hint).size(11).style(glass::muted)
+    ]
+    .spacing(4)
+    .into()
 }
 
 fn mcp_status_row(status: String) -> Element<'static, Message> {
@@ -1091,7 +1097,7 @@ fn mcp_connection_guide(
     .on_press(Message::SettingsToggleMcpConnectionGuide)
     .padding([8, 10])
     .width(Length::Fill)
-    .style(modal_secondary_button_style);
+    .style(glass::secondary);
     let mut content = column![header].spacing(12);
     if expanded {
         content = content.push(
@@ -1153,7 +1159,7 @@ fn mcp_command_box(command: String) -> Element<'static, Message> {
         text(command)
             .size(11)
             .font(iced::Font::MONOSPACE)
-            .color(Color::from_rgba8(255, 255, 255, 0.70)),
+            .style(glass::muted),
     )
     .padding(8)
     .width(Length::Fill)
@@ -1169,7 +1175,7 @@ fn mcp_command_box_style(theme: &Theme) -> container::Style {
             ..palette.background.base.text
         })),
         border: Border {
-            radius: 6.0.into(),
+            radius: BORDER_RADIUS.into(),
             ..Default::default()
         },
         ..Default::default()
@@ -1188,8 +1194,7 @@ pub struct ConfirmDeleteModalView<'a> {
 /// 다른 모달과 동일한 오버레이 패턴이며 Delete / Cancel / X / Esc 로만 닫힌다.
 pub fn view_confirm_delete_modal<'a>(props: ConfirmDeleteModalView<'a>) -> Element<'a, Message> {
     let header = row![
-        text("Delete Configuration").size(15),
-        Space::new().width(Length::Fill),
+        glass::heading("Delete Configuration"),
         icon_button(ICON_CLOSE, Some(Message::CancelDeleteConfiguration)),
     ]
     .align_y(Alignment::Center)
@@ -1197,9 +1202,7 @@ pub fn view_confirm_delete_modal<'a>(props: ConfirmDeleteModalView<'a>) -> Eleme
 
     let mut body = column![
         text(format!("Delete \"{}\"?", props.name)).size(13),
-        text("This cannot be undone.")
-            .size(12)
-            .color(Color::from_rgba8(255, 255, 255, 0.55)),
+        text("This cannot be undone.").size(12).style(glass::muted),
     ]
     .spacing(6);
     if !props.referencing_compounds.is_empty() {
@@ -1209,7 +1212,7 @@ pub fn view_confirm_delete_modal<'a>(props: ConfirmDeleteModalView<'a>) -> Eleme
                 props.referencing_compounds.join(", ")
             ))
             .size(12)
-            .color(Color::from_rgba8(250, 179, 135, 1.0)), // 경고(Peach) 톤
+            .style(warn_text_style),
         );
     }
 
@@ -1248,8 +1251,7 @@ pub struct ConfirmUpdateModalView<'a> {
 /// 패턴이며 Cancel / X / Esc 로 닫는다.
 pub fn view_confirm_update_modal<'a>(props: ConfirmUpdateModalView<'a>) -> Element<'a, Message> {
     let header = row![
-        text("Update Available").size(15),
-        Space::new().width(Length::Fill),
+        glass::heading("Update Available"),
         icon_button(ICON_CLOSE, Some(Message::CancelInstallUpdate)),
     ]
     .align_y(Alignment::Center)
@@ -1268,9 +1270,7 @@ pub fn view_confirm_update_modal<'a>(props: ConfirmUpdateModalView<'a>) -> Eleme
             props.current, props.latest
         ))
         .size(13),
-        text(secondary)
-            .size(12)
-            .color(Color::from_rgba8(255, 255, 255, 0.55)),
+        text(secondary).size(12).style(glass::muted),
     ]
     .spacing(6);
     if blocked {
@@ -1280,7 +1280,7 @@ pub fn view_confirm_update_modal<'a>(props: ConfirmUpdateModalView<'a>) -> Eleme
                 props.running_sessions
             ))
             .size(12)
-            .color(Color::from_rgba8(250, 179, 135, 1.0)), // 경고(Peach) 톤
+            .style(warn_text_style),
         );
     }
 
@@ -1318,8 +1318,7 @@ pub struct ExportModalView<'a> {
 /// 경고를 표시한다(내보낸 파일에서 해당 멤버 참조가 끊기므로).
 pub fn view_export_modal<'a>(props: ExportModalView<'a>) -> Element<'a, Message> {
     let header = row![
-        text("Export Configurations").size(15),
-        Space::new().width(Length::Fill),
+        glass::heading("Export Configurations"),
         icon_button(ICON_CLOSE, Some(Message::CancelExportModal)),
     ]
     .align_y(Alignment::Center)
@@ -1376,6 +1375,7 @@ fn view_export_modal_row(config: &RunConfiguration, is_selected: bool) -> Elemen
     let id = config.id;
     row![
         checkbox(is_selected)
+            .style(style::checkbox_style)
             .label(config.name.as_str())
             .on_toggle(move |checked| Message::ExportModalToggleConfig(id, checked))
             .size(18)
@@ -1383,7 +1383,7 @@ fn view_export_modal_row(config: &RunConfiguration, is_selected: bool) -> Elemen
         Space::new().width(Length::Fill),
         text(config.config_type().to_string())
             .size(12)
-            .style(muted_text_style),
+            .style(glass::muted),
     ]
     .align_y(Alignment::Center)
     .into()
@@ -1405,8 +1405,7 @@ pub struct ImportModalView<'a> {
 /// 현재 목록에 병합한다. 이미 존재하는 id의 row에는 교체 경고 태그를 붙인다.
 pub fn view_import_modal<'a>(props: ImportModalView<'a>) -> Element<'a, Message> {
     let header = row![
-        text("Import Configurations").size(15),
-        Space::new().width(Length::Fill),
+        glass::heading("Import Configurations"),
         icon_button(ICON_CLOSE, Some(Message::CancelImportModal)),
     ]
     .align_y(Alignment::Center)
@@ -1435,7 +1434,7 @@ pub fn view_import_modal<'a>(props: ImportModalView<'a>) -> Element<'a, Message>
     let mut body = column![
         text(format!("From: {source_name}"))
             .size(12)
-            .style(muted_text_style),
+            .style(glass::muted),
         Space::new().height(10),
         modal_select_all_row(
             props.selected.len(),
@@ -1488,6 +1487,7 @@ fn view_import_modal_row<'a>(
     let id = config.id;
     let mut item = row![
         checkbox(is_selected)
+            .style(style::checkbox_style)
             .label(config.name.as_str())
             .on_toggle(move |checked| Message::ImportModalToggleConfig(id, checked))
             .size(18)
@@ -1505,7 +1505,7 @@ fn view_import_modal_row<'a>(
         .push(
             text(config.config_type().to_string())
                 .size(12)
-                .style(muted_text_style),
+                .style(glass::muted),
         )
         .spacing(8)
         .align_y(Alignment::Center)
@@ -1520,6 +1520,7 @@ fn modal_select_all_row<'a>(
 ) -> iced::widget::Row<'a, Message> {
     row![
         checkbox(selected_count == total)
+            .style(style::checkbox_style)
             .label("Select all")
             .on_toggle(on_toggle)
             .size(18)
@@ -1527,7 +1528,7 @@ fn modal_select_all_row<'a>(
         Space::new().width(Length::Fill),
         text(format!("{selected_count} / {total} selected"))
             .size(12)
-            .style(muted_text_style),
+            .style(glass::muted),
     ]
     .align_y(Alignment::Center)
 }
@@ -1535,6 +1536,7 @@ fn modal_select_all_row<'a>(
 /// 모달 공용: 리스트 영역 scrollable 래퍼 (얇은 스크롤바 스타일 공유).
 fn modal_list_scrollable(list: Column<'_, Message>) -> iced::widget::Scrollable<'_, Message> {
     scrollable(list.padding(Padding::new(0.0).right(8.0)))
+        .style(style::scrollable_style)
         .height(Length::Fill)
         .direction(scrollable::Direction::Vertical(
             scrollable::Scrollbar::default()
@@ -1555,7 +1557,7 @@ fn modal_footer<'a>(
         button(text("Cancel").size(13))
             .on_press(cancel_msg)
             .padding([6, 16])
-            .style(modal_secondary_button_style),
+            .style(glass::secondary),
         button(text(primary_label).size(13))
             .on_press_maybe(primary_msg)
             .padding([6, 18])
@@ -1578,7 +1580,7 @@ fn modal_dialog(
         .max_height(max_height)
         .width(Length::Fill)
         .height(Length::Fill)
-        .style(modal_dialog_style);
+        .style(glass::dialog);
 
     opaque(
         center(opaque(dialog))
@@ -1624,10 +1626,10 @@ fn compound_member_warnings(
         .collect()
 }
 
-fn warn_text_style(_theme: &Theme) -> text::Style {
+fn warn_text_style(theme: &Theme) -> text::Style {
     text::Style {
         // text_input_warn_style의 경고 테두리와 동일 색 (일관성)
-        color: Some(Color::from_rgb(0.95, 0.65, 0.20)),
+        color: Some(glass::warning_color(theme)),
     }
 }
 
@@ -1650,7 +1652,7 @@ fn view_env_modal_row<'a>(
     } else if enabled == Some(false) {
         text_input_disabled_entry_style
     } else {
-        text_input::default
+        glass::input
     };
 
     let key_input = text_input("Key", key)
@@ -1673,6 +1675,7 @@ fn view_env_modal_row<'a>(
     let delete_msg = (!is_placeholder).then_some(Message::EnvModalRemoveEntry(index));
 
     let enabled_toggle = checkbox(enabled.unwrap_or(true))
+        .style(style::checkbox_style)
         .on_toggle_maybe(
             (!is_placeholder)
                 .then_some(move |checked| Message::EnvModalToggleEntry(index, checked)),
@@ -1701,7 +1704,7 @@ pub fn env_modal_value_id(index: usize) -> iced::advanced::widget::Id {
 }
 
 fn text_input_disabled_entry_style(theme: &Theme, status: text_input::Status) -> text_input::Style {
-    let base = text_input::default(theme, status);
+    let base = glass::input(theme, status);
     text_input::Style {
         value: Color {
             a: 0.4,
@@ -1712,11 +1715,10 @@ fn text_input_disabled_entry_style(theme: &Theme, status: text_input::Status) ->
 }
 
 fn text_input_warn_style(theme: &Theme, status: text_input::Status) -> text_input::Style {
-    let base = text_input::default(theme, status);
+    let base = glass::input(theme, status);
     text_input::Style {
         border: Border {
-            color: Color::from_rgb(0.95, 0.65, 0.20),
-            width: 1.0,
+            color: glass::warning_color(theme),
             ..base.border
         },
         ..base
@@ -1730,75 +1732,13 @@ fn modal_backdrop_style(_theme: &Theme) -> container::Style {
     }
 }
 
-fn modal_dialog_style(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
-    container::Style {
-        background: Some(Background::Color(palette.background.weak.color)),
-        border: Border {
-            radius: 8.0.into(),
-            width: 1.0,
-            color: Color {
-                a: 0.18,
-                ..palette.background.base.text
-            },
-        },
-        ..Default::default()
-    }
-}
-
 fn modal_primary_button_style(theme: &Theme, status: button::Status) -> button::Style {
-    let palette = theme.extended_palette();
-    let base = palette.primary.base;
-    let bg = match status {
-        button::Status::Hovered => palette.primary.strong.color,
-        button::Status::Pressed => palette.primary.weak.color,
-        // 비활성(예: Export 모달에서 선택 0개): 흐리게 표시해 눌리지 않음을 드러낸다.
-        button::Status::Disabled => Color {
-            a: 0.35,
-            ..base.color
-        },
-        _ => base.color,
-    };
-    let text_color = match status {
-        button::Status::Disabled => Color {
-            a: 0.5,
-            ..base.text
-        },
-        _ => base.text,
-    };
-    button::Style {
-        background: Some(Background::Color(bg)),
-        text_color,
-        border: Border {
-            radius: 4.0.into(),
-            ..Default::default()
-        },
-        ..button::Style::default()
+    let mut style = button::primary(theme, status);
+    style.border.radius = BORDER_RADIUS.into();
+    if status == button::Status::Hovered {
+        style.text_color = theme.extended_palette().primary.strong.text;
     }
-}
-
-fn modal_secondary_button_style(theme: &Theme, status: button::Status) -> button::Style {
-    let palette = theme.extended_palette();
-    let bg = match status {
-        button::Status::Hovered => Color {
-            a: 0.10,
-            ..palette.background.base.text
-        },
-        _ => Color::TRANSPARENT,
-    };
-    button::Style {
-        background: Some(Background::Color(bg)),
-        text_color: palette.background.base.text,
-        border: Border {
-            radius: 4.0.into(),
-            width: 1.0,
-            color: Color {
-                a: 0.20,
-                ..palette.background.base.text
-            },
-        },
-        ..button::Style::default()
-    }
+    style
 }
 
 fn icon_button(
@@ -1809,47 +1749,35 @@ fn icon_button(
         svg(svg::Handle::from_memory(icon_bytes))
             .width(20)
             .height(20)
-            .style(editor_icon_style),
+            .opacity(if on_press.is_some() { 1.0_f32 } else { 0.35 })
+            .style(|theme: &Theme, _| svg::Style {
+                color: Some(theme.palette().text),
+            }),
     )
     .center_x(Length::Fill)
     .center_y(Length::Fill);
-    let button = button(icon)
+    button(icon)
         .padding(0)
         .width(34)
         .height(34)
-        .style(flat_icon_button_style);
-
-    if let Some(message) = on_press {
-        button.on_press(message)
-    } else {
-        button
-    }
-}
-
-fn editor_icon_style(theme: &Theme, _status: svg::Status) -> svg::Style {
-    let palette = theme.extended_palette();
-    svg::Style {
-        color: Some(Color {
-            a: 0.62,
-            ..palette.background.base.text
-        }),
-    }
+        .style(glass::secondary)
+        .on_press_maybe(on_press)
 }
 
 /// Application 타입 필드 렌더링
 ///
 /// Command와 Arguments 입력 필드
 fn view_application_fields<'a>(command: &'a str, arguments: &'a str) -> Element<'a, Message> {
-    let command_label = text("Command:").size(12).style(editor_label_style);
+    let command_label = text("Command:").size(12).style(glass::muted);
     let command_input =
         editor_input("Command to execute", command).on_input(Message::CommandChanged);
 
-    let args_label = text("Arguments:").size(12).style(editor_label_style);
+    let args_label = text("Arguments:").size(12).style(glass::muted);
     let args_input =
         editor_input("Program arguments", arguments).on_input(Message::ArgumentsChanged);
 
     let command_row = row![
-        container(command_label).width(Length::Fixed(136.0)),
+        container(command_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         command_input
     ]
     .spacing(10)
@@ -1857,7 +1785,7 @@ fn view_application_fields<'a>(command: &'a str, arguments: &'a str) -> Element<
     .width(Length::Fill);
 
     let args_row = row![
-        container(args_label).width(Length::Fixed(136.0)),
+        container(args_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         args_input
     ]
     .spacing(10)
@@ -1885,7 +1813,7 @@ fn view_shell_script_fields<'a>(
         ExecuteMode::ScriptText { .. } => &ExecuteModeType::ScriptText,
     };
 
-    let mode_label = text("Execute Mode:").size(12).style(editor_label_style);
+    let mode_label = text("Execute Mode:").size(12).style(glass::muted);
     let mode_picker = editor_combo_box(
         &select_state.execute_mode,
         "Select execute mode",
@@ -1894,7 +1822,7 @@ fn view_shell_script_fields<'a>(
     );
 
     let mode_row = row![
-        container(mode_label).width(Length::Fixed(136.0)),
+        container(mode_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         mode_picker,
     ]
     .spacing(10)
@@ -1931,32 +1859,17 @@ fn view_script_file_fields(
     };
 
     // 1. Script Path (file select 버튼 포함)
-    let path_label = text("Script Path:").size(12).style(editor_label_style);
+    let path_label = text("Script Path:").size(12).style(glass::muted);
     let path_input =
         editor_input("Script file path", script_path).on_input(Message::ScriptPathChanged);
 
-    let browse_svg = svg::Handle::from_memory(ICON_FOLDER_OPEN);
-    let browse_icon = container(
-        svg(browse_svg)
-            .width(20)
-            .height(20)
-            .style(editor_icon_style),
-    )
-    .center_x(Length::Fill)
-    .center_y(Length::Fill);
-
-    let mut browse_btn = button(browse_icon)
-        .padding(0)
-        .width(34)
-        .height(34)
-        .style(flat_icon_button_style);
-
-    if !is_loading_script_file {
-        browse_btn = browse_btn.on_press(Message::BrowseScriptPath);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_script_file).then_some(Message::BrowseScriptPath),
+    );
 
     let path_row = row![
-        container(path_label).width(Length::Fixed(136.0)),
+        container(path_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         path_input,
         browse_btn,
     ]
@@ -1965,12 +1878,12 @@ fn view_script_file_fields(
     .width(Length::Fill);
 
     // 2. Script Options
-    let options_label = text("Script Options:").size(12).style(editor_label_style);
+    let options_label = text("Script Options:").size(12).style(glass::muted);
     let options_input = editor_input("Options (e.g., -v --release)", script_options)
         .on_input(Message::ScriptOptionsChanged);
 
     let options_row = row![
-        container(options_label).width(Length::Fixed(136.0)),
+        container(options_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         options_input
     ]
     .spacing(10)
@@ -1978,33 +1891,18 @@ fn view_script_file_fields(
     .width(Length::Fill);
 
     // 3. Interpreter Path (optional)
-    let interp_label = text("Interpreter:").size(12).style(editor_label_style);
+    let interp_label = text("Interpreter:").size(12).style(glass::muted);
     let interp_value = interpreter_path.as_ref().map_or("", String::as_str);
     let interp_input = editor_input("Interpreter path (optional)", interp_value)
         .on_input(Message::InterpreterPathChanged);
 
-    let interp_browse_svg = svg::Handle::from_memory(ICON_FOLDER_OPEN);
-    let interp_browse_icon = container(
-        svg(interp_browse_svg)
-            .width(20)
-            .height(20)
-            .style(editor_icon_style),
-    )
-    .center_x(Length::Fill)
-    .center_y(Length::Fill);
-
-    let mut interp_browse_btn = button(interp_browse_icon)
-        .padding(0)
-        .width(34)
-        .height(34)
-        .style(flat_icon_button_style);
-
-    if !is_loading_interpreter {
-        interp_browse_btn = interp_browse_btn.on_press(Message::BrowseInterpreterPath);
-    }
+    let interp_browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_interpreter).then_some(Message::BrowseInterpreterPath),
+    );
 
     let interp_row = row![
-        container(interp_label).width(Length::Fixed(136.0)),
+        container(interp_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         interp_input,
         interp_browse_btn,
     ]
@@ -2013,15 +1911,13 @@ fn view_script_file_fields(
     .width(Length::Fill);
 
     // 4. Interpreter Options (optional)
-    let interp_opts_label = text("Interpreter Options:")
-        .size(12)
-        .style(editor_label_style);
+    let interp_opts_label = text("Interpreter Options:").size(12).style(glass::muted);
     let interp_opts_value = interpreter_options.as_ref().map_or("", String::as_str);
     let interp_opts_input = editor_input("Interpreter options (optional)", interp_opts_value)
         .on_input(Message::InterpreterOptionsChanged);
 
     let interp_opts_row = row![
-        container(interp_opts_label).width(Length::Fixed(136.0)),
+        container(interp_opts_label).width(Length::Fixed(FIELD_LABEL_WIDTH)),
         interp_opts_input
     ]
     .spacing(10)
@@ -2047,7 +1943,7 @@ fn view_script_file_fields(
 /// Enter=개행, Tab=폼 포커스 순환(위젯이 Tab을 캡처하지 않음), 한글 IME 조합은
 /// 위젯 내장 preedit가 처리한다. max_height 초과분은 에디터 내부 스크롤.
 fn view_script_text_fields(script_editor: &text_editor::Content) -> Element<'_, Message> {
-    let text_label = text("Script Text:").size(12).style(editor_label_style);
+    let text_label = text("Script Text:").size(12).style(glass::muted);
     let editor = text_editor(script_editor)
         .placeholder("Enter script here...")
         .size(14)
@@ -2055,7 +1951,7 @@ fn view_script_text_fields(script_editor: &text_editor::Content) -> Element<'_, 
         .font(crate::D2CODING)
         .min_height(90)
         .max_height(340)
-        .style(flat_text_editor_style)
+        .style(script_input_style)
         .on_action(Message::ScriptTextEdited);
 
     column![
@@ -2153,22 +2049,14 @@ fn view_node_project_directory_row(
             readonly_value(project_directory).into()
         };
 
-    let mut browse_btn = icon_button(ICON_FOLDER_OPEN, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_project_directory {
-        browse_btn = browse_btn.on_press(Message::BrowseProjectDirectory);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_project_directory).then_some(Message::BrowseProjectDirectory),
+    );
 
     row![
-        container(
-            text("Project Directory:")
-                .size(12)
-                .style(editor_label_style)
-        )
-        .width(Length::Fixed(136.0)),
+        container(text("Project Directory:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         proj_display,
         browse_btn,
     ]
@@ -2255,17 +2143,14 @@ fn view_node_script_row<'a>(
         .into()
     };
 
-    let mut refresh_btn = icon_button(ICON_REFRESH, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_scripts {
-        refresh_btn = refresh_btn.on_press(Message::NodeRefreshScripts);
-    }
+    let refresh_btn = icon_button(
+        ICON_REFRESH,
+        (!is_loading_scripts).then_some(Message::NodeRefreshScripts),
+    );
 
     row![
-        container(text("Script:").size(12).style(editor_label_style)).width(Length::Fixed(136.0)),
+        container(text("Script:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         container(script_picker).width(Length::Fill),
         refresh_btn,
     ]
@@ -2279,7 +2164,7 @@ fn view_node_script_hint_row() -> iced::widget::Row<'static, Message> {
         Space::new().width(Length::Fixed(148.0)),
         text("Select a package.json from the dropdown above")
             .size(12)
-            .style(muted_text_style),
+            .style(glass::muted),
     ]
 }
 
@@ -2464,17 +2349,14 @@ fn view_kotlin_jar_path_row<'a>(
         Message::KotlinJarPathChanged,
     );
 
-    let mut browse_btn = icon_button(ICON_FOLDER_OPEN, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_kotlin_jar {
-        browse_btn = browse_btn.on_press(Message::BrowseKotlinJarPath);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_kotlin_jar).then_some(Message::BrowseKotlinJarPath),
+    );
 
     row![
-        container(text("JAR Path:").size(12).style(editor_label_style)).width(Length::Fixed(136.0)),
+        container(text("JAR Path:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         container(picker).width(Length::Fill),
         browse_btn,
         detect_button(is_detecting, Message::DetectKotlinJars),
@@ -2516,17 +2398,14 @@ fn view_kotlin_jdk_row<'a>(
         .map(|(label, _)| label)
         .or(jdk_path);
 
-    let mut browse_btn = icon_button(ICON_FOLDER_OPEN, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_kotlin_jdk {
-        browse_btn = browse_btn.on_press(Message::BrowseKotlinJdk);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_kotlin_jdk).then_some(Message::BrowseKotlinJdk),
+    );
 
     row![
-        container(text("JDK:").size(12).style(editor_label_style)).width(Length::Fixed(136.0)),
+        container(text("JDK:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         container(editor_combo_box(
             &select_state.jdk,
             "Search JDK",
@@ -2633,17 +2512,14 @@ fn view_spring_boot_jar_path_row(
     let path_input =
         editor_input("Path to .jar", jar_path).on_input(Message::SpringBootJarPathChanged);
 
-    let mut browse_btn = icon_button(ICON_FOLDER_OPEN, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_jar {
-        browse_btn = browse_btn.on_press(Message::BrowseSpringBootJarPath);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_jar).then_some(Message::BrowseSpringBootJarPath),
+    );
 
     row![
-        container(text("JAR Path:").size(12).style(editor_label_style)).width(Length::Fixed(136.0)),
+        container(text("JAR Path:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         path_input,
         browse_btn,
     ]
@@ -2682,7 +2558,7 @@ fn detect_button(is_detecting: bool, message: Message) -> iced::widget::Button<'
 }
 
 fn hint_text(body: String) -> iced::widget::Text<'static, Theme> {
-    text(body).size(11).style(editor_label_style)
+    text(body).size(11).style(glass::muted)
 }
 
 fn view_spring_boot_module_row<'a>(
@@ -2740,7 +2616,7 @@ fn view_spring_boot_vm_options_row(vm_options: &str) -> iced::widget::Row<'_, Me
              and 'Picked up JAVA_TOOL_OPTIONS' will appear in the output."
         )
         .size(11)
-        .style(editor_label_style),
+        .style(glass::muted),
     ]
     .spacing(4)
     .width(Length::Fill);
@@ -2773,17 +2649,14 @@ fn view_spring_boot_jdk_row<'a>(
         .map(|(label, _)| label)
         .or(jdk_path);
 
-    let mut browse_btn = icon_button(ICON_FOLDER_OPEN, None)
-        .padding(0)
-        .width(34)
-        .height(34);
-
-    if !is_loading_jdk {
-        browse_btn = browse_btn.on_press(Message::BrowseSpringBootJdk);
-    }
+    let browse_btn = icon_button(
+        ICON_FOLDER_OPEN,
+        (!is_loading_jdk).then_some(Message::BrowseSpringBootJdk),
+    );
 
     row![
-        container(text("JDK:").size(12).style(editor_label_style)).width(Length::Fixed(136.0)),
+        container(text("JDK:").size(12).style(glass::muted))
+            .width(Length::Fixed(FIELD_LABEL_WIDTH)),
         container(editor_combo_box(
             &select_state.jdk,
             "Search JDK",

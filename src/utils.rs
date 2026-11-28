@@ -16,8 +16,8 @@ pub const ICON_ADD: &[u8] = include_bytes!("../assets/mingcute--add-square-line.
 pub const ICON_COPY: &[u8] = include_bytes!("../assets/mingcute--copy-2-line.svg");
 pub const ICON_CONFIGURATIONS: &[u8] = include_bytes!("../assets/app--configurations.svg");
 pub const ICON_SESSIONS: &[u8] = include_bytes!("../assets/app--sessions.svg");
-pub const ICON_EXPORT: &[u8] = include_bytes!("../assets/ri--export-fill.svg");
-pub const ICON_IMPORT: &[u8] = include_bytes!("../assets/ri--import-fill.svg");
+pub const ICON_EXPORT: &[u8] = include_bytes!("../assets/app--export.svg");
+pub const ICON_IMPORT: &[u8] = include_bytes!("../assets/app--import.svg");
 
 // Shared sentinels
 pub const DIALOG_CANCELLED: &str = "cancelled";
@@ -99,6 +99,12 @@ pub const ICON_TYPE_NODE: &[u8] = include_bytes!("../assets/app--type-node.svg")
 pub const ICON_TYPE_KOTLIN: &[u8] = include_bytes!("../assets/app--type-kotlin.svg");
 pub const ICON_TYPE_SPRING_BOOT: &[u8] = include_bytes!("../assets/app--type-springboot.svg");
 pub const ICON_TYPE_COMPOUND: &[u8] = include_bytes!("../assets/app--type-compound.svg");
+
+// Window controls
+pub const ICON_WINDOW_MINIMIZE: &[u8] = include_bytes!("../assets/app--window-minimize.svg");
+pub const ICON_WINDOW_MAXIMIZE: &[u8] = include_bytes!("../assets/app--window-maximize.svg");
+pub const ICON_WINDOW_RESTORE: &[u8] = include_bytes!("../assets/app--window-restore.svg");
+pub const ICON_WINDOW_CLOSE: &[u8] = include_bytes!("../assets/app--window-close.svg");
 
 // Pane View
 pub const ICON_REFRESH: &[u8] = include_bytes!("../assets/mingcute--refresh-1-fill.svg");
