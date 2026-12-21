@@ -106,7 +106,7 @@ Rust と iced GUI フレームワークで開発されたクロスプラット�
 
 ### UI の特徴
 - Catppuccin Mocha テーマ
-- D2Coding フォント
+- UI とターミナルに JetBrainsMonoHangul Nerd Font Mono を同梱
 - ターミナル風の出力
 - カスタムウィンドウタイトルバーと丸みのあるウィンドウクロム
 - ツールバー、セッション、ペインで統一されたアイコンボタン
@@ -358,3 +358,5 @@ printf '\n%s\n%s\n' '[mcp_servers.rundebugconfig.http_headers]' \
 ## ライセンス
 
 本プロジェクトは GNU General Public License v3.0 で配布されています。詳細は [LICENSE](LICENSE) を参照してください。
+
+Linux では `run_config_manager --font-licenses` を実行すると、同梱フォントの著作権表示とライセンス全文を確認できます。

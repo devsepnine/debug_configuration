@@ -183,7 +183,7 @@ Entries live in one file per screen under `docs/features/`.
 | `update-install` | 확인 모달 → 다운로드·서명/체크섬 검증 → 설치 → 재실행 (self-update) | [`docs/features/app.md`](features/app.md) |
 | `window-chrome` | 커스텀 타이틀바 (드래그 이동, 더블클릭 최대화, 닫기/최소화/최대화, 가장자리 리사이즈) | [`docs/features/app.md`](features/app.md) |
 | `status-bar` | 하단 상태바 한 줄 메시지와 버전 라벨 | [`docs/features/app.md`](features/app.md) |
-| `main-view-tabs` | 타이틀바 우측 Configurations / Sessions 화면 전환 탭 | [`docs/features/app.md`](features/app.md) |
+| `main-view-tabs` | 타이틀바의 Configurations / Sessions 화면 전환 탭 | [`docs/features/app.md`](features/app.md) |
 | `toolbar` | Configurations 목록 상단 아이콘 툴바 (Add / Import / Export / Save / Settings) | [`docs/features/app.md`](features/app.md) |
 | `mcp-server-lifecycle` | 로컬 MCP 서버 켜기·포트 설정·리스너 상태 표시 | [`docs/features/mcp.md`](features/mcp.md) |
 | `mcp-http-auth` | HTTP 엔드포인트 `POST /mcp`의 Origin·Bearer·본문 상한·프로토콜 버전 검사 | [`docs/features/mcp.md`](features/mcp.md) |

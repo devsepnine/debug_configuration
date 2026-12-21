@@ -4,9 +4,11 @@
 //! `app.rs`(컨트롤러/모델)와 분리한다.
 
 use crate::models::RunSession;
+use crate::views::glass;
 use crate::views::shared::{
     IconButtonState, chrome_border_color, icon_button_foreground, icon_button_style,
 };
+use crate::widgets::style::BORDER_RADIUS;
 use iced::widget::{button, container, svg, text};
 use iced::{Background, Border, Color, Theme, border};
 
@@ -17,24 +19,13 @@ pub(crate) enum SessionActionKind {
     Remove,
 }
 
-/// 플랫폼별 윈도우 모서리 반경.
-pub(crate) fn window_radius() -> f32 {
-    if cfg!(target_os = "windows") {
-        8.0
-    } else {
-        10.0
-    }
-}
-
 pub(crate) fn window_chrome_style(theme: &Theme) -> container::Style {
     container::Style {
-        background: Some(Background::Color(
-            theme.extended_palette().background.base.color,
-        )),
+        background: Some(glass::backdrop(theme).into()),
         border: Border {
             width: 0.0,
             color: Color::TRANSPARENT,
-            radius: window_radius().into(),
+            radius: BORDER_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -46,7 +37,7 @@ pub(crate) fn window_border_overlay_style(theme: &Theme) -> container::Style {
         border: Border {
             width: 1.0,
             color: chrome_border_color(theme),
-            radius: window_radius().into(),
+            radius: BORDER_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -61,7 +52,7 @@ pub(crate) fn status_bar_style(theme: &Theme) -> container::Style {
         border: Border {
             width: 0.0,
             color: Color::TRANSPARENT,
-            radius: border::Radius::default().bottom(window_radius()),
+            radius: border::Radius::default().bottom(BORDER_RADIUS),
         },
         ..container::Style::default()
     }
@@ -79,7 +70,7 @@ pub(crate) fn status_bar_version_style(
         palette.primary.base.color
     } else {
         Color {
-            a: 0.5,
+            a: 0.78,
             ..palette.background.base.text
         }
     };
@@ -92,7 +83,7 @@ pub(crate) fn status_bar_version_style(
         background: None,
         text_color,
         border: Border {
-            radius: 4.0.into(),
+            radius: BORDER_RADIUS.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -102,87 +93,6 @@ pub(crate) fn status_bar_version_style(
 pub(crate) fn status_bar_top_border_style(theme: &Theme) -> container::Style {
     container::Style {
         background: Some(Background::Color(chrome_border_color(theme))),
-        ..container::Style::default()
-    }
-}
-
-pub(crate) fn session_list_panel_style(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
-
-    container::Style {
-        background: Some(Background::Color(Color {
-            a: 0.56,
-            ..palette.background.base.color
-        })),
-        border: Border {
-            width: 1.0,
-            color: chrome_border_color(theme),
-            radius: 8.0.into(),
-        },
-        ..container::Style::default()
-    }
-}
-
-pub(crate) fn workspace_tab_bar_island_style(theme: &Theme) -> container::Style {
-    container::Style {
-        background: None,
-        border: Border {
-            width: 1.0,
-            color: chrome_border_color(theme),
-            radius: 8.0.into(),
-        },
-        ..container::Style::default()
-    }
-}
-
-pub(crate) fn workspace_content_island_style(theme: &Theme) -> container::Style {
-    let _ = theme;
-
-    container::Style {
-        background: None,
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: 8.0.into(),
-        },
-        ..container::Style::default()
-    }
-}
-
-pub(crate) fn workspace_content_surface_style(theme: &Theme) -> container::Style {
-    let _ = theme;
-
-    container::Style {
-        background: None,
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: 8.0.into(),
-        },
-        ..container::Style::default()
-    }
-}
-
-pub(crate) fn empty_workspace_content_style(theme: &Theme) -> container::Style {
-    let palette = theme.extended_palette();
-
-    container::Style {
-        background: Some(Background::Color(Color {
-            a: 0.03,
-            ..palette.background.base.text
-        })),
-        text_color: Some(Color {
-            a: 0.64,
-            ..palette.background.base.text
-        }),
-        border: Border {
-            width: 1.0,
-            color: Color {
-                a: 0.08,
-                ..palette.background.base.text
-            },
-            radius: 8.0.into(),
-        },
         ..container::Style::default()
     }
 }
@@ -199,7 +109,7 @@ pub(crate) fn session_empty_state_style(theme: &Theme) -> container::Style {
                 a: 0.08,
                 ..theme.extended_palette().background.base.text
             },
-            radius: 6.0.into(),
+            radius: BORDER_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -235,7 +145,7 @@ pub(crate) fn session_list_item_container_style(
                 a: border_alpha,
                 ..palette.background.base.text
             },
-            radius: 7.0.into(),
+            radius: BORDER_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -253,7 +163,7 @@ pub(crate) fn session_action_button_style(
         IconButtonState::Inactive
     };
 
-    icon_button_style(theme, status, state, 6.0)
+    icon_button_style(theme, status, state)
 }
 
 pub(crate) fn session_action_icon_style(
@@ -275,7 +185,7 @@ pub(crate) fn session_action_icon_style(
 pub(crate) fn session_divider_label_style(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(Color {
-            a: 0.45,
+            a: 0.78,
             ..theme.extended_palette().background.base.text
         }),
     }
@@ -310,7 +220,7 @@ pub(crate) fn session_list_status_dot_style(
     container::Style {
         background: Some(Background::Color(Color { a: alpha, ..color })),
         border: Border {
-            radius: 999.0.into(),
+            radius: BORDER_RADIUS.into(),
             ..Border::default()
         },
         ..container::Style::default()

@@ -80,6 +80,13 @@
           KeyPath="yes" />
       </Component>
 
+      <Component Id="FontLicensesComponent" Bitness="always64">
+        <File
+          Id="FontLicensesFile"
+          Source="$(SourceDir)\fonts\FONT-LICENSES.txt"
+          KeyPath="yes" />
+      </Component>
+
       <Component Id="ReadmeComponent" Bitness="always64">
         <File
           Id="ReadmeFile"

@@ -1,4 +1,5 @@
 use crate::messages::Message;
+use crate::widgets::style::BORDER_RADIUS;
 use iced::{
     Background, Border, Color, Shadow, Theme,
     widget::{button, container, text},
@@ -21,63 +22,32 @@ pub(crate) fn session_stdin_input_id(session_id: Uuid) -> iced::advanced::widget
 pub(crate) enum IconButtonState {
     Active,
     Inactive,
+    Disabled,
 }
 
 pub(crate) fn icon_button_style(
     theme: &Theme,
     status: button::Status,
     state: IconButtonState,
-    radius: f32,
 ) -> button::Style {
-    let palette = theme.extended_palette();
-    let is_disabled =
-        matches!(state, IconButtonState::Inactive) || matches!(status, button::Status::Disabled);
-    let background = if is_disabled {
-        Color {
-            a: 0.0,
-            ..palette.background.base.text
-        }
-    } else {
-        match status {
-            button::Status::Hovered => Color {
-                a: 0.24,
-                ..palette.primary.base.color
-            },
-            button::Status::Pressed => Color {
-                a: 0.34,
-                ..palette.primary.base.color
-            },
-            _ => Color {
-                a: 0.16,
-                ..palette.primary.base.color
-            },
-        }
-    };
-
-    button::Style {
-        background: Some(Background::Color(background)),
-        text_color: icon_button_foreground(theme, state),
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: radius.into(),
-        },
-        ..button::Style::default()
+    let mut style =
+        if matches!(state, IconButtonState::Inactive) && status != button::Status::Disabled {
+            super::glass::navigation(theme, status, false)
+        } else {
+            super::glass::secondary(theme, status)
+        };
+    if status != button::Status::Disabled {
+        style.text_color = icon_button_foreground(theme, state);
     }
+    style
 }
 
 pub(crate) fn icon_button_foreground(theme: &Theme, state: IconButtonState) -> Color {
-    let palette = theme.extended_palette();
-
     match state {
-        IconButtonState::Active => Color {
-            a: 0.94,
-            ..palette.primary.strong.color
-        },
-        IconButtonState::Inactive => Color {
-            a: 0.22,
-            ..palette.background.base.text
-        },
+        IconButtonState::Active => theme.palette().primary,
+        IconButtonState::Inactive | IconButtonState::Disabled => {
+            theme.palette().text.scale_alpha(0.78)
+        }
     }
 }
 
@@ -106,7 +76,7 @@ fn icon_tooltip_style(theme: &Theme) -> container::Style {
                 a: 0.18,
                 ..palette.background.base.text
             },
-            radius: 6.0.into(),
+            radius: BORDER_RADIUS.into(),
         },
         shadow: Shadow {
             color: Color {

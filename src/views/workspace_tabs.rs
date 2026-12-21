@@ -1,9 +1,11 @@
 use crate::messages::Message;
 use crate::utils::{ICON_ADD, ICON_CLOSE};
+use crate::views::glass;
 use crate::views::shared::{IconButtonState, icon_button_foreground, icon_button_style};
 use crate::widgets::pane_layout::WorkspaceTab;
+use crate::widgets::style::{self, BORDER_RADIUS};
 use iced::{
-    Alignment, Border, Color, Element, Length, Shadow, Theme,
+    Alignment, Element, Length, Theme,
     widget::{Space, button, container, mouse_area, row, scrollable, svg, text, text_input},
 };
 
@@ -42,7 +44,7 @@ pub fn view_workspace_tab_bar<'a>(
             .height(Length::Fill)
             .padding([0, 12])
             .style(move |theme: &Theme, status| {
-                tab_button_style(theme, status, index == selected_index)
+                glass::navigation(theme, status, index == selected_index)
             })
             .on_press(Message::TabNameClicked(index));
 
@@ -58,6 +60,7 @@ pub fn view_workspace_tab_bar<'a>(
 
     // 탭 바를 가로 스크롤 가능하게
     let scrollable_tabs = scrollable(tabs_row)
+        .style(style::scrollable_style)
         .direction(scrollable::Direction::Horizontal(
             scrollable::Scrollbar::new()
                 .width(4.0)
@@ -69,7 +72,6 @@ pub fn view_workspace_tab_bar<'a>(
     container(scrollable_tabs)
         .width(Length::Fill)
         .padding(0)
-        .style(tab_bar_style)
         .into()
 }
 
@@ -102,6 +104,7 @@ fn view_tab_label<'a>(
 
         return text_input("Tab name", current_value)
             .size(12)
+            .style(glass::input)
             .width(Length::Fixed(100.0))
             .on_input(Message::TabNameInputChanged)
             .on_submit(Message::FinishEditingTabName)
@@ -159,76 +162,11 @@ fn add_icon_style(theme: &Theme, _status: svg::Status) -> svg::Style {
 }
 
 fn close_button_style(theme: &Theme, status: button::Status) -> button::Style {
-    let _ = (theme, status);
-
-    button::Style {
-        background: None,
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: 0.0.into(),
-        },
-        ..button::Style::default()
-    }
+    let mut style = button::subtle(theme, status);
+    style.border.radius = BORDER_RADIUS.into();
+    style
 }
 
 fn add_tab_button_style(theme: &Theme, status: button::Status) -> button::Style {
-    icon_button_style(theme, status, IconButtonState::Active, 6.0)
-}
-
-fn tab_button_style(theme: &Theme, status: button::Status, is_selected: bool) -> button::Style {
-    let palette = theme.extended_palette();
-    let _ = status;
-
-    button::Style {
-        background: None,
-        text_color: if is_selected {
-            Color {
-                a: 0.92,
-                ..palette.background.base.text
-            }
-        } else {
-            Color {
-                a: 0.74,
-                ..palette.background.base.text
-            }
-        },
-        border: Border {
-            width: if is_selected { 1.0 } else { 0.0 },
-            color: if is_selected {
-                Color {
-                    a: 0.22,
-                    ..palette.primary.strong.color
-                }
-            } else {
-                Color::TRANSPARENT
-            },
-            radius: 6.0.into(),
-        },
-        shadow: if is_selected {
-            Shadow {
-                color: Color {
-                    a: 0.08,
-                    ..palette.primary.base.color
-                },
-                offset: iced::Vector::new(0.0, 1.0),
-                blur_radius: 6.0,
-            }
-        } else {
-            Shadow::default()
-        },
-        ..button::Style::default()
-    }
-}
-
-fn tab_bar_style(_theme: &Theme) -> container::Style {
-    container::Style {
-        background: None,
-        border: Border {
-            width: 0.0,
-            color: Color::TRANSPARENT,
-            radius: 0.0.into(),
-        },
-        ..Default::default()
-    }
+    icon_button_style(theme, status, IconButtonState::Active)
 }

@@ -1,5 +1,6 @@
 mod configuration_editor;
 mod configuration_list;
+pub(crate) mod glass;
 mod main_tabs;
 mod pane_view;
 pub(crate) mod shared;

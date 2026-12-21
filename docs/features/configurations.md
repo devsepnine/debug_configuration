@@ -33,10 +33,10 @@
 
 ### `config-clone`: 구성 복제
 
-- **Where**: 목록 항목 우측 액션 버튼
+- **Where**: 목록 항목 우측 `⋯` 메뉴 → "Duplicate"
 - **Aliases**: 복제, 복사, 클론, duplicate config, clone, copy
 - **UI strings**: "Configuration cloned", "{base_name} (copy)", "{base_name} (copy {suffix})"
-- **Controls**: `ICON_COPY` → `Message::CloneConfiguration(Some(index))` / `handle_clone_configuration`
+- **Controls**: "Duplicate" → `Message::CloneConfiguration(Some(index))` / `handle_clone_configuration`
 - **Code path**:
   - UI: `src/widgets/configuration_list.rs` → `view_configuration_item`, `action_button`
   - State / handler: `src/app.rs` → `handle_clone_configuration`, `unique_clone_name`; 후보 캐시 `src/app/detected_candidates.rs` → `DetectedCandidates::copy`
@@ -48,10 +48,10 @@
 
 ### `config-delete-confirm`: 확인 모달을 거치는 구성 삭제
 
-- **Where**: 목록 항목 우측 액션 버튼 → "Delete Configuration" 모달
+- **Where**: 목록 항목 우측 `⋯` 메뉴 → "Delete…" → "Delete Configuration" 모달
 - **Aliases**: 삭제, 지우기, 휴지통, 삭제 확인, delete, remove, confirm delete
 - **UI strings**: "Delete Configuration", "This cannot be undone.", "Referenced by compound: {} — the reference will be removed.", "Delete", "Cancel", "Configuration deleted"
-- **Controls**: `ICON_DELETE` → `Message::RequestDeleteConfiguration(Some(index))` / `handle_request_delete_configuration`; "Delete" → `Message::ConfirmDeleteConfiguration` / `handle_confirm_delete_configuration`; "Cancel" / `ICON_CLOSE` / Esc → `Message::CancelDeleteConfiguration` / `handle_cancel_delete_configuration`
+- **Controls**: "Delete…" → `Message::RequestDeleteConfiguration(Some(index))` / `handle_request_delete_configuration`; "Delete" → `Message::ConfirmDeleteConfiguration` / `handle_confirm_delete_configuration`; "Cancel" / `ICON_CLOSE` / Esc → `Message::CancelDeleteConfiguration` / `handle_cancel_delete_configuration`
 - **Code path**:
   - UI: `src/views/configuration_editor.rs` → `view_confirm_delete_modal`, `modal_footer`, `modal_dialog`; 레이어 `src/app.rs` → `view` (`view_confirm_delete_modal(props)`)
   - State / handler: `src/app/confirm_delete_modal.rs` → `ConfirmDeleteModalState`, `handle_request_delete_configuration`, `handle_confirm_delete_configuration`; 실제 삭제 `src/app.rs` → `handle_delete_configuration`; Esc `src/app.rs` → `subscription` (`confirm_delete_keyboard_subscription`)
@@ -100,7 +100,7 @@
 - **Controls**: Name input → `Message::NameChanged` / `handle_name_changed`; Type combo → `Message::TypeChanged` / `handle_type_changed`; Working dir input → `Message::WorkingDirectoryChanged` / `handle_working_directory_changed`; `ICON_FOLDER_OPEN` → `Message::BrowseWorkingDirectory` / `handle_browse_working_directory` → `Message::WorkingDirectorySelected` / `handle_working_directory_selected`; Tab → `Message::MoveEditorFocus` / `handle_move_editor_focus`
 - **Code path**:
   - UI: `src/views/configuration_editor.rs` → `view_configuration_editor`, `view_name_row`, `view_type_row`, `view_working_directory_row`, `view_empty_configuration_editor`
-  - State / handler: `src/app.rs` → `handle_name_changed`, `handle_type_changed`, `handle_working_directory_changed`, `handle_working_directory_selected`, `handle_editor_focus_area_changed`
+  - State / handler: `src/app.rs` → `handle_name_changed`, `handle_type_changed`, `handle_working_directory_changed`, `handle_working_directory_selected`
   - Data: `RunConfiguration.name` / `type_data` / `working_directory` (`src/models/configuration.rs`), Save 시 기록
 - **Tests**: `src/app.rs` → `switching_to_spring_boot_starts_from_auto_with_empty_fields`, `browsing_to_another_directory_or_switching_type_forgets_detected_modules`; `src/models/configuration.rs` → `configuration_type_all_includes_kotlin`, `configuration_type_all_includes_spring_boot`
 - **Pitfalls**: 타입을 바꿨다 되돌리면 입력값이 사라짐 → `handle_type_changed`가 `type_data`를 새 기본값으로 교체, source: `src/app.rs` → `handle_type_changed`; Tab이 콤보박스로 안 감 → combo_box는 focus traversal 대상 아님, source: `src/app.rs` → `handle_move_editor_focus`; Working Directory 행이 안 보임 → Node·Compound에선 숨김, source: `src/views/configuration_editor.rs` → `view_configuration_editor`

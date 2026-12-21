@@ -103,7 +103,7 @@ Rust와 iced GUI 프레임워크로 개발되었으며, 여러 프로그램 실�
 
 ### UI 특징
 - Catppuccin Mocha 테마
-- D2Coding 폰트 사용
+- UI와 터미널에 JetBrainsMonoHangul Nerd Font Mono 내장
 - 터미널 스타일 출력
 - 커스텀 윈도우 타이틀바와 둥근 윈도우 크롬
 - 툴바, 세션, Pane 버튼의 통일된 아이콘 스타일
@@ -350,3 +350,5 @@ printf '\n%s\n%s\n' '[mcp_servers.rundebugconfig.http_headers]' \
 ## 라이선스
 
 이 프로젝트는 GNU General Public License v3.0으로 배포됩니다. 자세한 내용은 [LICENSE](LICENSE)를 참고하세요.
+
+Linux에서 `run_config_manager --font-licenses`를 실행하면 내장 폰트의 저작권 고지와 라이선스 전문을 볼 수 있습니다.

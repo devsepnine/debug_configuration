@@ -5,12 +5,29 @@ use rfd::AsyncFileDialog;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccentColor {
+    Lavender,
+    Mint,
+    Peach,
+    Rose,
+    Red,
+    #[default]
+    #[serde(other)]
+    Blue,
+}
+
 /// 앱 설정 (마지막 파일 경로, 사용자 환경설정 등).
 ///
 /// 신규 필드는 모두 `#[serde(default = ...)]`을 지정해, 이 필드가 없는 구버전 설정
 /// 파일도 파싱 실패 없이 로드되며 누락분은 기본값으로 채워진다(하위호환).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
+    #[serde(default)]
+    pub accent_color: AccentColor,
+    #[serde(default)]
+    pub light_mode: bool,
     /// legacy: 파일 기반 시절의 마지막 작업 파일 경로. 구성 영속성은 앱 저장소로 전환되어,
     /// 이 값은 저장소 최초 시드(migration) 용도로만 읽는다. 구버전 설정 파일 호환을 위해 유지.
     pub last_file_path: Option<PathBuf>,
@@ -69,6 +86,8 @@ fn default_mcp_port() -> u16 {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
+            accent_color: AccentColor::default(),
+            light_mode: false,
             last_file_path: None,
             configuration_split_ratio: None,
             show_environment_on_run: true,
@@ -559,6 +578,8 @@ mod tests {
             crate::models::DEFAULT_MAX_OUTPUT_LINES
         );
         assert!(settings.default_auto_scroll);
+        assert_eq!(settings.accent_color, AccentColor::Blue);
+        assert!(!settings.light_mode);
         assert!(settings.auto_check_updates);
         assert!(settings.window_size.is_none());
         assert!(settings.window_position.is_none());
@@ -591,6 +612,8 @@ mod tests {
     #[test]
     fn app_settings_round_trip_preserves_fields() {
         let settings = AppSettings {
+            accent_color: AccentColor::Peach,
+            light_mode: true,
             show_environment_on_run: false,
             max_output_lines: 12_345,
             default_auto_scroll: false,
@@ -602,6 +625,8 @@ mod tests {
         let json = serde_json::to_string(&settings).unwrap();
         let back: AppSettings = serde_json::from_str(&json).unwrap();
         assert!(!back.show_environment_on_run);
+        assert_eq!(back.accent_color, AccentColor::Peach);
+        assert!(back.light_mode);
         assert_eq!(back.max_output_lines, 12_345);
         assert!(!back.default_auto_scroll);
         assert!(!back.auto_check_updates);
