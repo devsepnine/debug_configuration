@@ -43,9 +43,14 @@ fn restore_window_geometry(settings: &services::AppSettings) -> (Size, window::P
     (size, position)
 }
 
-pub(crate) const UI_FONT: Font = Font::with_name("JetBrainsMonoHangul Nerd Font Mono");
-pub(crate) const UI_FONT_BYTES: &[u8] =
-    include_bytes!("../fonts/JetBrainsMonoHangulNerdFontMono.ttc");
+pub(crate) const UI_FONT: Font = Font::with_name("Sarasa Fixed K");
+pub(crate) const UI_FONT_BYTES: &[u8] = include_bytes!("../fonts/SarasaFixedK-Regular.ttf");
+const UI_FONT_FACES: [&[u8]; 4] = [
+    UI_FONT_BYTES,
+    include_bytes!("../fonts/SarasaFixedK-Bold.ttf"),
+    include_bytes!("../fonts/SarasaFixedK-Italic.ttf"),
+    include_bytes!("../fonts/SarasaFixedK-BoldItalic.ttf"),
+];
 
 /// macOS 앱 번들 식별자(알림 귀속에 사용). 이 상수가 SSOT이며, `build_macos_app.sh`가
 /// Info.plist의 `CFBundleIdentifier`를 여기서 파생시키므로 두 값은 항상 일치한다.
@@ -101,10 +106,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 이전에 필요해 여기서 한 번 더 읽는다 (수 KB 파일 1회 읽기 — 공유 상태보다 단순).
     let (window_size, window_position) = restore_window_geometry(&services::load_settings());
 
-    iced::application(RunConfigManager::new, update, view)
+    let app = iced::application(RunConfigManager::new, update, view)
         .subscription(subscription)
-        .default_font(UI_FONT)
-        .font(UI_FONT_BYTES)
+        .default_font(UI_FONT);
+    UI_FONT_FACES
+        .into_iter()
+        .fold(app, |app, face| app.font(face))
         .theme(RunConfigManager::theme)
         .style(application_style)
         .window(window::Settings {

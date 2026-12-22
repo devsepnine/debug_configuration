@@ -105,11 +105,10 @@ where
     ) {
         let bounds = layout.bounds();
 
-        {
-            let style = theme.style(&self.class);
-
-            container::draw_background(renderer, &style, bounds);
-        }
+        let mut surface = theme.style(&self.class);
+        let border = surface.border;
+        surface.border.width = 0.0;
+        container::draw_background(renderer, &surface, bounds);
 
         if let Some(title_bar) = &self.title_bar {
             let mut children = layout.children();
@@ -148,6 +147,16 @@ where
                 cursor,
                 viewport,
             );
+        }
+
+        // 본문과 제목 표시줄의 불투명한 배경이 pane 테두리를 덮지 않도록 마지막에 그린다.
+        if border.width > 0.0 {
+            let outline = container::Style {
+                border,
+                snap: surface.snap,
+                ..container::Style::default()
+            };
+            container::draw_background(renderer, &outline, bounds);
         }
     }
 

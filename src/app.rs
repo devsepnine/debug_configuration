@@ -28,7 +28,7 @@ use crate::views::{
 };
 use crate::widgets::pane_grid;
 use crate::widgets::pane_layout::{LayoutId, WorkspaceTab};
-use crate::widgets::style::{self, BORDER_RADIUS};
+use crate::widgets::style;
 use crate::widgets::title_bar_drag::TitleBarDragArea;
 use iced::{
     Alignment, Border, Color, Element, Event, Length, Point, Size, Subscription, Task, Theme,
@@ -76,6 +76,22 @@ use chrome::{
 /// 압축 라벨의 최장 형태("✕ exit 130", "12m 05s")가 10px 폰트에서 들어가는 크기
 /// (기존 52px는 세 자리 exit code에서 이미 넘쳤다).
 const SESSION_STATUS_BADGE_WIDTH: f32 = 64.0;
+
+const EDITOR_TITLE_SIZE: f32 = 26.0;
+const RUN_SHORTCUT: &str = if cfg!(target_os = "macos") {
+    "Cmd+R"
+} else {
+    "Ctrl+R"
+};
+
+fn editor_title(title: &str, width: f32) -> String {
+    let cells = (width / crate::utils::monospace_char_width(EDITOR_TITLE_SIZE)) as usize;
+    let mut label = crate::utils::truncate_text(title, cells);
+    if cells < 3 && label == "..." {
+        label.truncate(cells);
+    }
+    label
+}
 
 /// 커스텀 타이틀바 터치 드래그의 진행 상태.
 ///
@@ -152,31 +168,31 @@ fn configuration_split_ratio(state: &pane_grid::State<ConfigurationScreenPane>) 
 }
 
 const CONFIGURATION_EDITOR_ID: &str = "configuration-editor";
-const CONFIGURATION_PANEL_INSET: f32 = 12.0;
+const CONFIGURATION_PANE_MIN: f32 = 260.0;
+const PANE_SPACING: f32 = 12.0;
+const SESSION_LIST_WIDTH: f32 = 260.0;
 
 fn configuration_name_max_width(window_size: Size, split_ratio: f32) -> usize {
-    const ROOT_HORIZONTAL_PADDING: f32 = 20.0;
-    const PANE_SPACING: f32 = 12.0;
     // 이름 텍스트 폰트 크기 (themed_name_text와 일치해야 함)
     const NAME_FONT_SIZE: f32 = 14.0;
 
     // 리스트 아이템에서 이름 텍스트를 제외한 고정 요소들의 실제 너비 합.
     // 값은 widgets::configuration_list의 실제 위젯 레이아웃과 일치한다.
-    const ITEM_AREA_PADDING: f32 = 8.0; // item container padding [2, 4] 좌우
+    const ITEM_AREA_PADDING: f32 = 2.0 * style::CARD_INSET;
     const CONTENT_ROW_SPACING: f32 = 12.0; // content_row spacing(4) × 갭 3개
     const SELECTION_BAR_WIDTH: f32 = 2.0; // selection_bar 고정 폭
-    const ACTION_BUTTONS_WIDTH: f32 = 48.0; // 실행 및 추가 작업 버튼
-    const SUMMARY_HORIZONTAL_PADDING: f32 = 16.0; // summary container padding [2, 8] 좌우
+    const ACTION_BUTTONS_WIDTH: f32 = 2.0 * style::SMALL.height;
+    const LIST_RIGHT_PADDING: f32 = 6.0;
     const TYPE_ICON_WIDTH: f32 = 14.0; // 타입 아이콘 박스 폭 (type_icon BOX_SIZE)
     const ICON_NAME_GAP: f32 = 6.0; // 아이콘-이름 사이 Space
     const SCROLLBAR_WIDTH: f32 = 4.0; // 세로 스크롤바 폭
 
-    let list_reserved_width = 2.0 * CONFIGURATION_PANEL_INSET
+    let list_reserved_width = 2.0 * (style::PANEL_INSET + 1.0)
         + ITEM_AREA_PADDING
         + CONTENT_ROW_SPACING
         + SELECTION_BAR_WIDTH
         + ACTION_BUTTONS_WIDTH
-        + SUMMARY_HORIZONTAL_PADDING
+        + LIST_RIGHT_PADDING
         + TYPE_ICON_WIDTH
         + ICON_NAME_GAP
         + SCROLLBAR_WIDTH;
@@ -184,9 +200,18 @@ fn configuration_name_max_width(window_size: Size, split_ratio: f32) -> usize {
     // 이름 텍스트는 내장 고정폭 글꼴로 렌더되므로 측정 폭 = 실제 렌더 폭.
     // 가변폭 평균 추정과 달리 우측 공백 없이 정확히 잘린다.
     let char_width = crate::utils::monospace_char_width(NAME_FONT_SIZE);
-    let content_width = (window_size.width - ROOT_HORIZONTAL_PADDING).max(600.0);
-    let left_pane_width = ((content_width - PANE_SPACING) * split_ratio).max(260.0);
-    let title_width = (left_pane_width - list_reserved_width).max(72.0);
+    let bounds = iced::Rectangle {
+        width: window_size.width - 2.0 * style::WINDOW_INSET,
+        ..Default::default()
+    };
+    let (left, _, _) = pane_grid::Axis::Vertical.split(
+        &bounds,
+        split_ratio,
+        PANE_SPACING,
+        CONFIGURATION_PANE_MIN,
+        CONFIGURATION_PANE_MIN,
+    );
+    let title_width = (left.width - list_reserved_width).max(72.0);
 
     // title_width(>=72)와 char_width(>=1)가 모두 양수이므로 결과는 항상 양수.
     // 넓은 화면에서는 긴 이름을 더 많이 표시하도록 상한을 두지 않는다.
@@ -198,20 +223,17 @@ fn configuration_name_max_width(window_size: Size, split_ratio: f32) -> usize {
 /// 세션 패널은 고정 폭(260px)이므로 윈도우 크기와 무관하다.
 /// 값은 view_session_list_panel / view_session_list_item의 실제 위젯 레이아웃과 일치한다.
 fn session_name_max_width() -> usize {
-    const PANEL_WIDTH: f32 = 260.0;
     // 이름 텍스트 폰트 크기 (view_session_list_item과 일치해야 함)
     const NAME_FONT_SIZE: f32 = 12.0;
 
-    const PANEL_PADDING: f32 = 12.0; // panel container padding [8, 6] 좌우
-    const LIST_PADDING: f32 = 12.0; // list column padding [8, 6] 좌우
-    const ITEM_PADDING: f32 = 16.0; // item container padding [8, 8] 좌우
+    const PANEL_PADDING: f32 = 2.0 * style::PANEL_INSET;
+    const ITEM_PADDING: f32 = 2.0 * style::CARD_INSET;
     const CONTENT_ROW_SPACING: f32 = 24.0; // item_content row spacing(8) × 갭 3개 (점|이름|배지|버튼)
     const STATUS_DOT_WIDTH: f32 = 7.0; // 실행 상태 점
-    const ACTION_BUTTONS_WIDTH: f32 = 51.0; // action button 24px × 2개 + spacing(3)
+    const ACTION_BUTTONS_WIDTH: f32 = 2.0 * style::SMALL.height + 3.0;
     const SCROLLBAR_WIDTH: f32 = 6.0; // 세로 스크롤바 width 4 + spacing 2
 
     let reserved = PANEL_PADDING
-        + LIST_PADDING
         + ITEM_PADDING
         + CONTENT_ROW_SPACING
         + STATUS_DOT_WIDTH
@@ -220,7 +242,7 @@ fn session_name_max_width() -> usize {
         + SCROLLBAR_WIDTH;
 
     let char_width = crate::utils::monospace_char_width(NAME_FONT_SIZE);
-    let title_width = (PANEL_WIDTH - reserved).max(48.0);
+    let title_width = (SESSION_LIST_WIDTH - reserved).max(48.0);
 
     (title_width / char_width).floor() as usize
 }
@@ -4689,8 +4711,7 @@ impl RunConfigManager {
     /// 세션 리스트 패널과 윈도우 chrome을 대략 제외한 추정치다. 정밀할 필요는 없고
     /// (넓다 vs 높다)만 구분하면 충분하다.
     fn workspace_content_aspect(&self) -> f32 {
-        const SESSION_LIST_WIDTH: f32 = 260.0;
-        const HORIZONTAL_MARGIN: f32 = 40.0;
+        const HORIZONTAL_MARGIN: f32 = 2.0 * style::WINDOW_INSET + PANE_SPACING;
         const VERTICAL_CHROME: f32 = 96.0;
 
         let width = (self.window_size.width - SESSION_LIST_WIDTH - HORIZONTAL_MARGIN).max(120.0);
@@ -4943,14 +4964,33 @@ impl RunConfigManager {
         } else {
             &config.name
         };
-        let name = container(
-            text(title)
-                .font(glass::DISPLAY_FONT)
-                .size(29)
-                .wrapping(text::Wrapping::None),
-        )
-        .width(Length::Fill)
-        .clip(true);
+        let name = iced::widget::responsive(move |size| {
+            let label = editor_title(title, size.width);
+            let truncated = label != title;
+            let name = container(
+                text(label)
+                    .font(glass::SECTION_FONT)
+                    .size(EDITOR_TITLE_SIZE)
+                    .wrapping(text::Wrapping::None),
+            )
+            .width(Length::Fill)
+            .clip(true);
+            if truncated {
+                tooltip(
+                    name,
+                    crate::widgets::configuration_list::view_name_tooltip(
+                        title,
+                        size.width.clamp(200.0, 440.0),
+                        14.0,
+                    ),
+                    tooltip::Position::Bottom,
+                )
+                .into()
+            } else {
+                name.into()
+            }
+        })
+        .height(EDITOR_TITLE_SIZE * 1.4);
         row![
             column![
                 text(config.config_type().to_string().to_uppercase())
@@ -4961,18 +5001,33 @@ impl RunConfigManager {
             ]
             .spacing(2)
             .width(Length::Fill),
-            button(text("▶  RUN").font(crate::UI_FONT).size(14))
-                .padding([8, 14])
-                .style(glass::launch_button)
-                .on_press(Message::RunConfiguration(None))
+            button(
+                row![
+                    text("▶ RUN").font(glass::SECTION_FONT).size(14),
+                    text(RUN_SHORTCUT).size(11)
+                ]
+                .spacing(6)
+                .align_y(Alignment::Center)
+            )
+            .height(style::LARGE.height)
+            .padding(style::LARGE.padding)
+            .style(glass::launch_button)
+            .on_press(Message::RunConfiguration(None))
         ]
         .align_y(Alignment::Center)
         .spacing(10)
         .into()
     }
 
+    fn running_session_count(&self) -> usize {
+        self.sessions
+            .iter()
+            .filter(|session| session.is_running)
+            .count()
+    }
+
     fn view_window_title_bar(&self) -> Element<'_, Message> {
-        let main_tabs = view_main_tabs(self.current_view, !self.sessions.is_empty());
+        let main_tabs = view_main_tabs(self.current_view, self.running_session_count());
         let controls = row![
             Self::view_window_control_button(ICON_WINDOW_MINIMIZE, Message::MinimizeWindow),
             Self::view_window_control_button(
@@ -4994,24 +5049,16 @@ impl RunConfigManager {
             container(
                 column![
                     container(
-                        row![
-                            container(text("RUN / DEBUG").font(glass::DISPLAY_FONT).size(19))
-                                .padding([4, 12])
-                                .width(166)
-                                .style(glass::wordmark),
-                            main_tabs,
-                            Space::new().width(Length::Fill),
-                            controls,
-                        ]
-                        .align_y(Alignment::Center)
-                        .spacing(if self.window_size.width < 640.0 {
-                            2
-                        } else {
-                            10
-                        })
-                        .height(Length::Fixed(41.0)),
+                        row![main_tabs, Space::new().width(Length::Fill), controls,]
+                            .align_y(Alignment::Center)
+                            .spacing(if self.window_size.width < 640.0 {
+                                2
+                            } else {
+                                10
+                            })
+                            .height(Length::Fixed(41.0)),
                     )
-                    .padding([0, 12])
+                    .padding([0.0, style::WINDOW_INSET])
                     .width(Length::Fill),
                     container(Space::new())
                         .width(Length::Fill)
@@ -5027,7 +5074,7 @@ impl RunConfigManager {
                 border: Border {
                     width: 0.0,
                     color: Color::TRANSPARENT,
-                    radius: border::Radius::default().top(BORDER_RADIUS),
+                    radius: border::Radius::default().top(style::WINDOW_RADIUS),
                 },
                 ..container::Style::default()
             }),
@@ -5058,8 +5105,8 @@ impl RunConfigManager {
             .center_x(Length::Fill)
             .center_y(Length::Fill),
         )
-        .width(30)
-        .height(30)
+        .width(style::MEDIUM.height)
+        .height(style::MEDIUM.height)
         .padding(0)
         .on_press(message)
         .style(move |theme: &Theme, status| {
@@ -5190,7 +5237,7 @@ impl RunConfigManager {
         container(
             column![
                 text("No sessions in this workspace")
-                    .font(glass::DISPLAY_FONT)
+                    .font(glass::SECTION_FONT)
                     .size(24),
                 text(if self.sessions.is_empty() {
                     "Run a configuration to see its output here."
@@ -5222,12 +5269,11 @@ impl RunConfigManager {
             .any(|session| !session.is_running && session.exit_code.is_some_and(|code| code != 0));
 
         let mut header = row![
-            text("SESSIONS").font(glass::DISPLAY_FONT).size(19),
+            text("SESSIONS").font(glass::SECTION_FONT).size(19),
             Space::new().width(Length::Fill)
         ]
         .spacing(3)
-        .align_y(Alignment::Center)
-        .padding([0, 8]);
+        .align_y(Alignment::Center);
 
         if !self.sessions.is_empty() {
             header = header
@@ -5264,13 +5310,13 @@ impl RunConfigManager {
 
         let header = header.push(text(self.sessions.len().to_string()).size(11));
 
-        let mut list = column![].spacing(4).padding([8, 6]);
+        let mut list = column![].spacing(4).padding([style::CARD_INSET, 0.0]);
 
         if self.sessions.is_empty() {
             list = list.push(
                 container(text("Run a configuration to create a session.").size(12))
                     .width(Length::Fill)
-                    .padding([8, 10])
+                    .padding(style::CARD_INSET)
                     .style(session_empty_state_style),
             );
         } else {
@@ -5310,9 +5356,9 @@ impl RunConfigManager {
             .height(Length::Fill);
 
         container(column![header, list].spacing(6))
-            .width(Length::Fixed(260.0))
+            .width(Length::Fixed(SESSION_LIST_WIDTH))
             .height(Length::Fill)
-            .padding([8, 6])
+            .padding(style::PANEL_INSET)
             .style(glass::panel)
             .into()
     }
@@ -5440,7 +5486,7 @@ impl RunConfigManager {
 
         let item = container(item_content)
             .width(Length::Fill)
-            .padding([8, 8])
+            .padding(style::CARD_INSET)
             .style(move |theme: &Theme| {
                 session_list_item_container_style(theme, is_open_in_workspace, is_hovered)
             });
@@ -5473,8 +5519,8 @@ impl RunConfigManager {
         .center_y(Length::Fill);
 
         let button = button(icon)
-            .width(24)
-            .height(24)
+            .width(style::SMALL.height)
+            .height(style::SMALL.height)
             .padding(0)
             .style(move |theme: &Theme, status| {
                 session_action_button_style(theme, status, kind, is_active)
@@ -5541,17 +5587,17 @@ impl RunConfigManager {
                         .align_y(Alignment::Center);
                         column![header, body, view_toolbar()]
                             .spacing(10)
-                            .padding(CONFIGURATION_PANEL_INSET)
+                            .padding(style::PANEL_INSET)
                     }
                     ConfigurationScreenPane::Editor => column![
                         container(self.view_editor_header())
                             .width(Length::Fill)
-                            .padding([13, 16])
+                            .padding(style::PANEL_INSET)
                             .style(glass::header_band),
                         container(body)
                             .width(Length::Fill)
                             .height(Length::Fill)
-                            .padding(CONFIGURATION_PANEL_INSET)
+                            .padding(style::PANEL_INSET)
                     ],
                 };
                 pane_grid::Content::new(
@@ -5566,8 +5612,8 @@ impl RunConfigManager {
         )
         .width(Length::Fill)
         .height(Length::Fill)
-        .spacing(12)
-        .min_size(260)
+        .spacing(PANE_SPACING)
+        .min_size(CONFIGURATION_PANE_MIN)
         .on_resize(10, Message::ConfigurationPaneResized)
         .into();
 
@@ -5601,7 +5647,7 @@ impl RunConfigManager {
 
         let tab_bar_island = container(workspace_tab_bar)
             .width(Length::Fill)
-            .padding([6, 8])
+            .padding(style::CARD_INSET)
             .style(glass::panel);
 
         let tab_pane_area: Element<'_, Message> = column![tab_bar_island, workspace_body]
@@ -5611,7 +5657,7 @@ impl RunConfigManager {
             .into();
 
         let content = row![self.view_session_list_panel(), tab_pane_area]
-            .spacing(10)
+            .spacing(PANE_SPACING)
             .height(Length::Fill);
 
         content.into()
@@ -5981,8 +6027,8 @@ impl RunConfigManager {
             container(content)
                 .width(Length::Fill)
                 .height(Length::Fill)
-                .padding(10),
-            self.view_status_bar([4, 10]),
+                .padding(style::WINDOW_INSET),
+            self.view_status_bar([4.0, style::WINDOW_INSET]),
         ]
         .spacing(0)
         .width(Length::Fill)
@@ -6064,7 +6110,7 @@ impl RunConfigManager {
                 latest: &modal.latest,
                 // 열림 이후의 세션 변화도 반영되도록 매 프레임 현재 상태로 계산한다
                 // (열림 시점 스냅샷은 세션을 멈춰도 버튼이 계속 죽어 있게 된다).
-                running_sessions: self.sessions.iter().filter(|s| s.is_running).count(),
+                running_sessions: self.running_session_count(),
                 manual: modal.manual,
             };
             layers = layers.push(view_confirm_update_modal(props));
@@ -6134,6 +6180,47 @@ mod tests {
             .collect();
         app.selected_config_index = None;
         app
+    }
+
+    #[test]
+    fn layout_scale_respects_window_corners_and_pane_limits() {
+        let theme = Theme::Dark;
+        let corners = border::Radius::from(12.0);
+        assert_eq!(window_chrome_style(&theme).border.radius, corners);
+        assert_eq!(window_border_overlay_style(&theme).border.radius, corners);
+        assert_eq!(
+            status_bar_style(&theme).border.radius,
+            border::Radius::default().bottom(12.0)
+        );
+
+        let narrow = Size::new(600.0, 400.0);
+        assert_eq!(configuration_name_max_width(narrow, 0.1), 18);
+        assert_eq!(configuration_name_max_width(narrow, 0.9), 23);
+        assert_eq!(session_name_max_width(), 11);
+    }
+
+    #[test]
+    fn header_counts_only_running_sessions() {
+        let mut app = manager_with_configs(&["one", "two"]);
+        assert_eq!(app.running_session_count(), 0);
+        app.sessions = app
+            .configurations
+            .iter()
+            .map(|c| app.new_session(c))
+            .collect();
+        assert_eq!(app.running_session_count(), 2);
+        app.sessions[0].is_running = false;
+        assert_eq!(app.running_session_count(), 1);
+        app.sessions[1].is_running = false;
+        assert_eq!(app.running_session_count(), 0);
+    }
+
+    #[test]
+    fn header_title_fits_mixed_width_names() {
+        let cell = crate::utils::monospace_char_width(EDITOR_TITLE_SIZE);
+        assert_eq!(editor_title("한글abcd", 8.0 * cell), "한글abcd");
+        assert_eq!(editor_title("한글abcd", 7.0 * cell), "한글...");
+        assert_eq!(editor_title("한글abcd", 2.0 * cell), "..");
     }
 
     fn names(app: &RunConfigManager) -> Vec<String> {

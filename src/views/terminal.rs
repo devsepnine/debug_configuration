@@ -1,6 +1,6 @@
 use crate::messages::Message;
 use crate::models::{RunSession, SearchMatch};
-use crate::widgets::style::BORDER_RADIUS;
+use crate::widgets::style;
 use iced::{
     Border, Color, Element, Event, Length, Point, Rectangle, Renderer, Theme, border, keyboard,
     mouse,
@@ -2042,7 +2042,7 @@ pub fn view_terminal_for_session(
     .width(Length::Fill)
     .height(Length::Fill);
 
-    let corners = border::Radius::default().bottom(BORDER_RADIUS);
+    let corners = border::Radius::default().bottom(style::PANEL_RADIUS);
     let surface = container(canvas)
         .width(Length::Fill)
         .height(Length::Fill)

@@ -4,7 +4,7 @@ use crate::utils::{
     ICON_MORE, ICON_PLAY, ICON_TYPE_APPLICATION, ICON_TYPE_COMPOUND, ICON_TYPE_KOTLIN,
     ICON_TYPE_NODE, ICON_TYPE_SHELL, ICON_TYPE_SPRING_BOOT, truncate_text,
 };
-use crate::widgets::style::{self, BORDER_RADIUS};
+use crate::widgets::style;
 use iced::{
     Alignment::{self},
     Background, Border, Color, Element, Length, Padding, Shadow, Theme, Vector,
@@ -15,8 +15,8 @@ use iced::{
     },
 };
 
-const LIST_ITEM_CONTENT_HEIGHT: f32 = 46.0;
-const LIST_ITEM_HEIGHT: f32 = LIST_ITEM_CONTENT_HEIGHT + 4.0;
+const LIST_ITEM_CONTENT_HEIGHT: f32 = 36.0;
+const LIST_ITEM_HEIGHT: f32 = LIST_ITEM_CONTENT_HEIGHT + 2.0 * style::CARD_INSET;
 
 pub fn configuration_list(
     configurations: &[RunConfiguration],
@@ -93,13 +93,11 @@ fn view_configuration_item(
         action_button(
             ICON_PLAY,
             16,
-            24,
             Message::RunConfiguration(Some(item_state.index)),
         ),
         action_button(
             ICON_MORE,
             16,
-            24,
             if item_state.actions_open {
                 Message::DismissConfigurationActions(config.id)
             } else {
@@ -115,7 +113,7 @@ fn view_configuration_item(
     let item_area: Element<'_, Message> = mouse_area(
         container(content_row)
             .width(Length::Fill)
-            .padding([2, 4])
+            .padding(style::CARD_INSET)
             .style(move |theme| {
                 configuration_item_style(
                     theme,
@@ -152,12 +150,14 @@ fn view_configuration_item(
         .push(item_state.actions_open.then(|| {
             row![
                 Space::new().width(Length::Fill),
-                button(text("Duplicate").size(13))
-                    .padding([5, 9])
+                button(text("Duplicate").size(12))
+                    .height(style::SMALL.height)
+                    .padding(style::SMALL.padding)
                     .style(menu_action_style)
                     .on_press(Message::CloneConfiguration(Some(item_state.index))),
-                button(text("Delete…").size(13))
-                    .padding([5, 9])
+                button(text("Delete…").size(12))
+                    .height(style::SMALL.height)
+                    .padding(style::SMALL.padding)
                     .style(menu_action_style)
                     .on_press(Message::RequestDeleteConfiguration(Some(item_state.index))),
             ]
@@ -256,7 +256,7 @@ fn drop_gap() -> Element<'static, Message> {
                         a: 0.42,
                         ..palette.primary.strong.color
                     },
-                    radius: BORDER_RADIUS.into(),
+                    radius: style::CARD_RADIUS.into(),
                 },
                 ..container::Style::default()
             }
@@ -306,7 +306,6 @@ fn view_configuration_summary(
     )
     .width(Length::Fill)
     .height(Length::Fill)
-    .padding([2, 8])
     .into()
 }
 
@@ -392,12 +391,11 @@ pub(crate) fn view_name_tooltip(
 fn action_button(
     icon: &'static [u8],
     icon_size: u16,
-    button_size: u16,
     on_press: Message,
 ) -> iced::widget::Button<'static, Message> {
     button(icon_container(icon, icon_size))
-        .width(u32::from(button_size))
-        .height(u32::from(button_size))
+        .width(style::SMALL.height)
+        .height(style::SMALL.height)
         .padding(0)
         .on_press(on_press)
         .style(action_button_style)
@@ -468,7 +466,7 @@ fn name_tooltip_style(theme: &Theme) -> container::Style {
                 a: 0.5,
                 ..palette.background.strong.color
             },
-            radius: BORDER_RADIUS.into(),
+            radius: style::MEDIUM.radius.into(),
         },
         shadow: Shadow {
             color: Color {
@@ -497,7 +495,7 @@ fn selection_bar_style(theme: &Theme, is_dragging: bool) -> container::Style {
         border: Border {
             width: 0.0,
             color: Color::TRANSPARENT,
-            radius: BORDER_RADIUS.into(),
+            radius: style::SMALL.radius.into(),
         },
         ..Default::default()
     }
@@ -553,7 +551,7 @@ fn configuration_item_style(
                 0.0
             },
             color: border_color,
-            radius: BORDER_RADIUS.into(),
+            radius: style::CARD_RADIUS.into(),
         },
         ..Default::default()
     }
@@ -577,7 +575,7 @@ fn action_button_style(theme: &Theme, status: button::Status) -> button::Style {
     button::Style {
         background: Some(Background::Color(background)),
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::SMALL.radius.into(),
             ..Border::default()
         },
         text_color: Color {
@@ -590,6 +588,6 @@ fn action_button_style(theme: &Theme, status: button::Status) -> button::Style {
 
 fn menu_action_style(theme: &Theme, status: button::Status) -> button::Style {
     let mut style = button::subtle(theme, status);
-    style.border.radius = BORDER_RADIUS.into();
+    style.border.radius = style::SMALL.radius.into();
     style
 }

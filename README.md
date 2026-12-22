@@ -109,7 +109,7 @@ Grab the latest pre-built binary for your platform from the [Releases page](http
 
 ### UI Features
 - Catppuccin Mocha theme
-- Bundled JetBrainsMonoHangul Nerd Font Mono for the UI and terminal
+- Bundled Sarasa Fixed K Unhinted for the UI and terminal
 - Terminal-style output
 - Custom window title bar and rounded window chrome
 - Unified icon button styling across toolbar, sessions, and panes

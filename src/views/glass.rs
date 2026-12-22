@@ -1,6 +1,6 @@
 use crate::messages::Message;
 use crate::services::AccentColor;
-use crate::widgets::style::BORDER_RADIUS;
+use crate::widgets::style;
 use iced::theme::palette::mix;
 use iced::widget::{button, container, text, text_input};
 use iced::{Border, Color, Degrees, Element, Font, Length, Theme, border, font, gradient};
@@ -109,25 +109,25 @@ fn panel_fill(theme: &Theme, translucent: bool) -> gradient::Linear {
         .add_stop(1.0, p.background.scale_alpha(opacity))
 }
 
-fn panel_border(theme: &Theme) -> Border {
+fn surface_border(theme: &Theme, radius: f32) -> Border {
     Border {
         color: theme.palette().text.scale_alpha(0.25),
         width: 1.0,
-        radius: BORDER_RADIUS.into(),
+        radius: radius.into(),
     }
 }
 
 pub(crate) fn panel(theme: &Theme) -> container::Style {
     container::Style::default()
         .background(theme.palette().background.scale_alpha(0.18))
-        .border(panel_border(theme))
+        .border(surface_border(theme, style::PANEL_RADIUS))
 }
 
 pub(crate) fn dialog(theme: &Theme) -> container::Style {
     // 뒤쪽 편집기의 글자가 대화상자 본문을 통해 비치지 않게 한다.
     container::Style::default()
         .background(panel_fill(theme, false))
-        .border(panel_border(theme))
+        .border(surface_border(theme, style::WINDOW_RADIUS))
 }
 
 pub(crate) const SECTION_FONT: Font = Font {
@@ -135,14 +135,9 @@ pub(crate) const SECTION_FONT: Font = Font {
     ..crate::UI_FONT
 };
 
-pub(crate) const DISPLAY_FONT: Font = Font {
-    style: font::Style::Italic,
-    ..SECTION_FONT
-};
-
 pub(crate) fn heading(label: &str) -> Element<'_, Message> {
     text(label)
-        .font(DISPLAY_FONT)
+        .font(SECTION_FONT)
         .size(25)
         .width(Length::Fill)
         .into()
@@ -154,19 +149,6 @@ fn signal_color(theme: &Theme) -> Color {
     } else {
         iced::color!(0xe4c668)
     }
-}
-
-pub(crate) fn wordmark(theme: &Theme) -> container::Style {
-    let signal = signal_color(theme);
-    container::Style::default()
-        .color(iced::color!(0x252229))
-        .background(
-            gradient::Linear::new(Degrees(105.0))
-                .add_stop(0.0, signal)
-                .add_stop(0.88, signal)
-                .add_stop(0.881, Color::TRANSPARENT)
-                .add_stop(1.0, Color::TRANSPARENT),
-        )
 }
 
 pub(crate) fn launch_button(theme: &Theme, status: button::Status) -> button::Style {
@@ -181,7 +163,7 @@ pub(crate) fn launch_button(theme: &Theme, status: button::Status) -> button::St
         .into(),
     );
     base.text_color = iced::color!(0x252229);
-    base.border.radius = BORDER_RADIUS.into();
+    base.border.radius = style::LARGE.radius.into();
     base
 }
 
@@ -201,7 +183,7 @@ pub(crate) fn header_band(theme: &Theme) -> container::Style {
                 .add_stop(0.741, field)
                 .add_stop(1.0, field),
         )
-        .border(Border::default().rounded(border::Radius::default().top(BORDER_RADIUS)))
+        .border(Border::default().rounded(border::Radius::default().top(style::PANEL_RADIUS)))
 }
 
 pub(crate) fn muted(theme: &Theme) -> text::Style {
@@ -232,7 +214,7 @@ pub(crate) fn input(theme: &Theme, status: text_input::Status) -> text_input::St
     style.border = Border {
         color,
         width,
-        radius: BORDER_RADIUS.into(),
+        radius: style::MEDIUM.radius.into(),
     };
     style.placeholder = mix(
         p.text,
@@ -254,7 +236,7 @@ pub(crate) fn secondary(theme: &Theme, status: button::Status) -> button::Style 
         button::Status::Active => panel_fill(theme, true).into(),
         button::Status::Disabled => p.background.scale_alpha(0.4).into(),
     };
-    let mut border = panel_border(theme);
+    let mut border = surface_border(theme, style::MEDIUM.radius);
     if status == button::Status::Disabled {
         border.color = border.color.scale_alpha(0.4);
     }
@@ -288,7 +270,7 @@ pub(crate) fn navigation(theme: &Theme, status: button::Status, selected: bool) 
                 Color::TRANSPARENT
             },
             width: 1.0,
-            radius: BORDER_RADIUS.into(),
+            radius: style::MEDIUM.radius.into(),
         },
         ..Default::default()
     }
@@ -303,6 +285,32 @@ mod tests {
         [false, true]
             .into_iter()
             .flat_map(|light| AccentColor::ALL.map(|accent| accent_theme(accent, light)))
+    }
+
+    #[test]
+    fn layout_scale_preserves_surface_and_control_radii() {
+        for theme in themes() {
+            assert_eq!(dialog(&theme).border.radius, 12.0.into());
+            assert_eq!(panel(&theme).border.radius, 10.0.into());
+            assert_eq!(
+                header_band(&theme).border.radius,
+                border::Radius::default().top(10.0)
+            );
+            assert_eq!(
+                input(&theme, text_input::Status::Active).border.radius,
+                6.0.into()
+            );
+            for status in [
+                button::Status::Active,
+                button::Status::Hovered,
+                button::Status::Pressed,
+                button::Status::Disabled,
+            ] {
+                assert_eq!(launch_button(&theme, status).border.radius, 8.0.into());
+                assert_eq!(secondary(&theme, status).border.radius, 6.0.into());
+                assert_eq!(navigation(&theme, status, true).border.radius, 6.0.into());
+            }
+        }
     }
 
     #[test]

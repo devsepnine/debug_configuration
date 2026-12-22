@@ -13,7 +13,7 @@ use crate::views::shared::{
 use crate::views::terminal::view_terminal_for_session;
 use crate::widgets::pane_grid;
 use crate::widgets::pane_layout::Pane;
-use crate::widgets::style::BORDER_RADIUS;
+use crate::widgets::style;
 use iced::widget::Space;
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Theme,
@@ -22,7 +22,6 @@ use iced::{
 use uuid::Uuid;
 
 const CONTROL_ICON_SIZE: f32 = 14.0;
-const CONTROL_BUTTON_SIZE: f32 = 24.0;
 const DRAG_OPACITY: f32 = 0.5;
 
 fn control_icon<'a>(handle: svg::Handle, state: IconButtonState) -> Element<'a, Message> {
@@ -51,6 +50,7 @@ fn control_button_style(
     is_dragging: bool,
 ) -> button::Style {
     let mut style = icon_button_style(theme, status, state);
+    style.border.radius = style::SMALL.radius.into();
 
     if is_dragging {
         style.background = style.background.map(|fill| fill.scale_alpha(DRAG_OPACITY));
@@ -68,8 +68,8 @@ fn control_button(
 ) -> iced::widget::Button<'_, Message> {
     let button = button(icon)
         .padding(0)
-        .width(CONTROL_BUTTON_SIZE)
-        .height(CONTROL_BUTTON_SIZE)
+        .width(style::SMALL.height)
+        .height(style::SMALL.height)
         .style(move |theme: &Theme, status| {
             control_button_style(theme, status, state, is_dragging)
         });
@@ -81,7 +81,7 @@ fn control_button(
     }
 }
 
-/// pane 타이틀바 포커스 강조 상태.
+/// 분할 터미널의 테두리와 제목에 적용할 포커스 상태.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PaneFocus {
     /// 강조 없음 — pane이 하나뿐이거나 포커스가 설정되지 않음.
@@ -92,8 +92,7 @@ enum PaneFocus {
     Unfocused,
 }
 
-/// pane 개수·세션·포커스 대상으로 타이틀바 강조 상태를 정한다.
-/// pane이 2개 이상이고 포커스가 설정됐을 때만 Focused/Unfocused로 갈린다(단일 pane은 강조 불필요).
+/// 단일 터미널은 다른 pane과 구분할 필요가 없어 강조하지 않는다.
 fn pane_focus(pane_count: usize, session_id: Option<Uuid>, focused: Option<Uuid>) -> PaneFocus {
     match focused {
         Some(focused) if pane_count > 1 && session_id.is_some() => {
@@ -112,7 +111,7 @@ fn pane_focus(pane_count: usize, session_id: Option<Uuid>, focused: Option<Uuid>
 /// # Arguments
 /// * `state` - `pane_grid::State<Pane>`
 /// * `sessions` - 모든 세션 데이터
-/// * `focused_session_id` - 활성 탭에서 포커스된 세션 (타이틀바 강조 대상)
+/// * `focused_session_id` - 활성 탭에서 포커스된 세션
 /// * `is_dragging_pane` - Pane 드래그 중 여부 (드롭 존 표시를 위해 content 투명화)
 /// * `dragging_pane_id` - 드래그 중인 Pane ID (`pane_grid` 네이티브 드래그)
 pub fn view_pane_layout<'a>(
@@ -152,7 +151,7 @@ pub fn view_pane_layout<'a>(
 /// * `pane` - 렌더링할 Pane 데이터 (단일 세션)
 /// * `sessions` - 모든 세션 데이터
 /// * `pane_count` - 현재 워크스페이스의 Pane 개수
-/// * `focused_session_id` - 활성 탭에서 포커스된 세션 (타이틀바 강조·선택 소유권 판정)
+/// * `focused_session_id` - 활성 탭에서 포커스된 세션 (pane 강조·선택 소유권 판정)
 /// * `is_maximized` - 현재 Pane 최대화 여부
 /// * `_is_dragging_pane` - Pane 드래그 중 여부 (현재 미사용)
 /// * `dragging_pane_id` - 드래그 중인 Pane ID (`pane_grid` 네이티브 드래그)
@@ -252,13 +251,9 @@ fn view_pane_content<'a>(
         session_badge,
         focus,
     ))
-    .padding([6, 9])
+    .padding([6, 8])
     .style(move |theme: &Theme| {
         let mut style = glass::header_band(theme);
-        if focus == PaneFocus::Focused {
-            style.border.color = theme.palette().primary;
-            style.border.width = 2.0;
-        }
         if dragging_pane_id == Some(pane_id) {
             style.background = style.background.map(|fill| fill.scale_alpha(DRAG_OPACITY));
         }
@@ -270,7 +265,20 @@ fn view_pane_content<'a>(
             .always_show_controls();
     }
 
-    pane_grid::Content::new(content).title_bar(title_bar)
+    pane_grid::Content::new(content)
+        .title_bar(title_bar)
+        .style(move |theme| pane_style(theme, focus))
+}
+
+fn pane_style(theme: &Theme, focus: PaneFocus) -> container::Style {
+    if focus != PaneFocus::Focused {
+        return container::Style::default();
+    }
+    container::Style::default().border(Border {
+        color: theme.palette().primary,
+        width: 2.0,
+        radius: style::PANEL_RADIUS.into(),
+    })
 }
 
 /// 세션 컨트롤 버튼 영역 렌더링 (터미널 위에 표시)
@@ -838,9 +846,9 @@ fn glyph_button(
         .center_x(Length::Shrink)
         .center_y(Length::Fill);
     let btn = button(content)
-        .padding([2, 7])
-        .height(CONTROL_BUTTON_SIZE)
-        .style(move |theme: &Theme, status| icon_button_style(theme, status, state))
+        .padding(style::SMALL.padding)
+        .height(style::SMALL.height)
+        .style(move |theme: &Theme, status| control_button_style(theme, status, state, false))
         .on_press_maybe((!matches!(state, IconButtonState::Disabled)).then_some(message));
     tooltip(btn, icon_tooltip(tip), tooltip::Position::Top)
         .gap(4)
@@ -861,7 +869,7 @@ fn session_title(
         PaneFocus::Inactive => None,
     };
     let mut name = text(session_name)
-        .font(glass::DISPLAY_FONT)
+        .font(glass::SECTION_FONT)
         .size(17)
         .wrapping(text::Wrapping::None);
     if let Some(alpha) = name_alpha {
@@ -902,7 +910,7 @@ fn session_title(
                         theme.palette().background,
                         fg,
                     ))
-                    .border(Border::default().rounded(BORDER_RADIUS))
+                    .border(Border::default().rounded(style::SMALL.radius))
             });
         title = title.push(badge);
     }
@@ -924,7 +932,7 @@ fn session_status_dot_style(theme: &Theme, status: Option<SessionStatusKind>) ->
     container::Style {
         background: Some(Background::Color(Color { a: alpha, ..color })),
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::SMALL.radius.into(),
             ..Border::default()
         },
         ..container::Style::default()
@@ -934,6 +942,27 @@ fn session_status_dot_style(theme: &Theme, status: Option<SessionStatusKind>) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pane_focus_border_follows_the_selected_session() {
+        let theme = Theme::Dark;
+        let a = Uuid::new_v4();
+        let b = Uuid::new_v4();
+        for selected in [a, b] {
+            for id in [a, b] {
+                let focus = pane_focus(2, Some(id), Some(selected));
+                let border = pane_style(&theme, focus).border;
+                if id == selected {
+                    assert_eq!(border.color, theme.palette().primary);
+                    assert_eq!(border.width, 2.0);
+                    assert_eq!(border.radius, style::PANEL_RADIUS.into());
+                } else {
+                    assert_eq!(border.width, 0.0);
+                }
+            }
+        }
+        assert_eq!(pane_style(&theme, PaneFocus::Inactive).border.width, 0.0);
+    }
 
     #[test]
     fn pane_focus_inactive_for_single_pane() {

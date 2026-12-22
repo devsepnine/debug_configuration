@@ -9,7 +9,7 @@ use crate::utils::{
     ICON_CLOSE, ICON_COPY, ICON_DELETE, ICON_EDIT, ICON_FOLDER_OPEN, ICON_REFRESH, to_relative_path,
 };
 use crate::views::glass;
-use crate::widgets::style::{self, BORDER_RADIUS};
+use crate::widgets::style;
 use iced::widget::scrollable;
 use iced::{
     Alignment, Background, Border, Color, Element, Length, Padding, Theme,
@@ -298,11 +298,13 @@ fn view_empty_configuration_editor(is_empty: bool) -> Element<'static, Message> 
     }
     let actions = row![
         button(text("Add configuration").size(14))
-            .padding([8, 14])
+            .height(style::LARGE.height)
+            .padding(style::LARGE.padding)
             .style(glass::launch_button)
             .on_press(Message::AddConfiguration),
         button(text("Import from file").size(14))
-            .padding([8, 14])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(glass::secondary)
             .on_press(Message::ImportConfigurations),
     ]
@@ -311,13 +313,13 @@ fn view_empty_configuration_editor(is_empty: bool) -> Element<'static, Message> 
     container(
         column![
             text("Create your first configuration")
-                .font(glass::DISPLAY_FONT)
+                .font(glass::SECTION_FONT)
                 .size(31),
             actions
         ]
         .spacing(16),
     )
-    .padding(12)
+    .padding(style::PANEL_INSET)
     .center_y(Length::Fill)
     .into()
 }
@@ -377,14 +379,14 @@ fn readonly_value(value: &str) -> iced::widget::Container<'_, Message> {
             ))
             .width(Length::Fill),
     )
-    .padding([7, 10])
+    .padding(style::FIELD_PADDING)
     .width(Length::Fill)
     .style(flat_readonly_style)
 }
 
 fn editor_input<'a>(placeholder: &'a str, value: &'a str) -> iced::widget::TextInput<'a, Message> {
     text_input(placeholder, value)
-        .padding([7, 10])
+        .padding(style::FIELD_PADDING)
         .size(14)
         .width(Length::Fill)
         .style(glass::input)
@@ -401,7 +403,7 @@ where
     MessageFn: Fn(T) -> Message + 'static,
 {
     combo_box(state, placeholder, selected, on_selected)
-        .padding([7, 10])
+        .padding(style::FIELD_PADDING)
         .size(14)
         .width(Length::Fill)
         .input_style(glass::input)
@@ -434,7 +436,7 @@ fn flat_readonly_style(theme: &Theme) -> container::Style {
             ..palette.background.weak.color
         })),
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::MEDIUM.radius.into(),
             width: 1.0,
             color: Color {
                 a: 0.10,
@@ -601,7 +603,7 @@ fn view_compound_fields<'a>(
 
         rows = rows.push(
             button(row_content)
-                .padding([6, 10])
+                .padding(style::CARD_INSET)
                 .width(Length::Fill)
                 .on_press(toggle)
                 .style(move |theme: &Theme, status| {
@@ -672,7 +674,7 @@ fn compound_member_row_style(
             ..palette.background.base.text
         },
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::CARD_RADIUS.into(),
             width: 1.0,
             color: Color {
                 a: if is_member { 0.0 } else { 0.08 },
@@ -736,11 +738,13 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
         Space::new().width(Length::Fill),
         button(text("Cancel").size(13))
             .on_press(Message::CancelEnvModal)
-            .padding([6, 16])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(glass::secondary),
         button(text("OK").size(13))
             .on_press_maybe((!has_duplicates).then_some(Message::ConfirmEnvModal))
-            .padding([6, 18])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(modal_primary_button_style),
     ]
     .spacing(8)
@@ -765,7 +769,7 @@ pub fn view_env_modal<'a>(props: EnvModalView<'a>) -> Element<'a, Message> {
     .height(Length::Fill);
 
     let dialog = container(dialog_content)
-        .padding(18)
+        .padding(style::WINDOW_INSET)
         .max_width(640)
         .max_height(520)
         .width(Length::Fill)
@@ -917,15 +921,18 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
         Space::new().width(Length::Fill),
         button(text("Cancel").size(13))
             .on_press(Message::CancelSettingsModal)
-            .padding([6, 16])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(glass::secondary),
         button(text("Apply").size(13))
             .on_press_maybe(props.can_apply.then_some(Message::ApplySettingsModal))
-            .padding([6, 16])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(glass::secondary),
         button(text("OK").size(13))
             .on_press(Message::ConfirmSettingsModal)
-            .padding([6, 18])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(modal_primary_button_style),
     ]
     .spacing(8)
@@ -950,7 +957,7 @@ pub fn view_settings_modal(props: SettingsModalView<'_>) -> Element<'_, Message>
     .height(Length::Fill);
 
     let dialog = container(dialog_content)
-        .padding(18)
+        .padding(style::WINDOW_INSET)
         .max_width(560)
         .max_height(600)
         .width(Length::Fill)
@@ -1027,7 +1034,9 @@ fn settings_field_row<'a>(
 fn mcp_permission_row(current: McpPermission) -> Element<'static, Message> {
     let mut selector = row![].spacing(4).align_y(Alignment::Center);
     for permission in McpPermission::ALL {
-        let entry = button(text(permission.label()).size(12)).padding([5, 10]);
+        let entry = button(text(permission.label()).size(12))
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding);
         selector = selector.push(if permission == current {
             entry.style(|theme, status| glass::navigation(theme, status, true))
         } else {
@@ -1175,7 +1184,7 @@ fn mcp_command_box_style(theme: &Theme) -> container::Style {
             ..palette.background.base.text
         })),
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::MEDIUM.radius.into(),
             ..Default::default()
         },
         ..Default::default()
@@ -1556,11 +1565,13 @@ fn modal_footer<'a>(
         Space::new().width(Length::Fill),
         button(text("Cancel").size(13))
             .on_press(cancel_msg)
-            .padding([6, 16])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(glass::secondary),
         button(text(primary_label).size(13))
             .on_press_maybe(primary_msg)
-            .padding([6, 18])
+            .height(style::MEDIUM.height)
+            .padding(style::MEDIUM.padding)
             .style(modal_primary_button_style),
     ]
     .spacing(8)
@@ -1575,7 +1586,7 @@ fn modal_dialog(
     max_height: f32,
 ) -> Element<'_, Message> {
     let dialog = container(content)
-        .padding(18)
+        .padding(style::WINDOW_INSET)
         .max_width(max_width)
         .max_height(max_height)
         .width(Length::Fill)
@@ -1734,7 +1745,7 @@ fn modal_backdrop_style(_theme: &Theme) -> container::Style {
 
 fn modal_primary_button_style(theme: &Theme, status: button::Status) -> button::Style {
     let mut style = button::primary(theme, status);
-    style.border.radius = BORDER_RADIUS.into();
+    style.border.radius = style::MEDIUM.radius.into();
     if status == button::Status::Hovered {
         style.text_color = theme.extended_palette().primary.strong.text;
     }
@@ -1758,8 +1769,8 @@ fn icon_button(
     .center_y(Length::Fill);
     button(icon)
         .padding(0)
-        .width(34)
-        .height(34)
+        .width(style::MEDIUM.height)
+        .height(style::MEDIUM.height)
         .style(glass::secondary)
         .on_press_maybe(on_press)
 }
@@ -1947,7 +1958,7 @@ fn view_script_text_fields(script_editor: &text_editor::Content) -> Element<'_, 
     let editor = text_editor(script_editor)
         .placeholder("Enter script here...")
         .size(14)
-        .padding([7, 10])
+        .padding(style::FIELD_PADDING)
         .font(crate::UI_FONT)
         .min_height(90)
         .max_height(340)
@@ -2552,9 +2563,6 @@ fn candidate_picker<'a>(
 /// 후보 감지 버튼. 스캔이 진행 중이면 누를 수 없다.
 fn detect_button(is_detecting: bool, message: Message) -> iced::widget::Button<'static, Message> {
     icon_button(ICON_REFRESH, (!is_detecting).then_some(message))
-        .padding(0)
-        .width(34)
-        .height(34)
 }
 
 fn hint_text(body: String) -> iced::widget::Text<'static, Theme> {

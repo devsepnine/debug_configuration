@@ -8,7 +8,7 @@ use crate::views::glass;
 use crate::views::shared::{
     IconButtonState, chrome_border_color, icon_button_foreground, icon_button_style,
 };
-use crate::widgets::style::BORDER_RADIUS;
+use crate::widgets::style;
 use iced::widget::{button, container, svg, text};
 use iced::{Background, Border, Color, Theme, border};
 
@@ -25,7 +25,7 @@ pub(crate) fn window_chrome_style(theme: &Theme) -> container::Style {
         border: Border {
             width: 0.0,
             color: Color::TRANSPARENT,
-            radius: BORDER_RADIUS.into(),
+            radius: style::WINDOW_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -37,7 +37,7 @@ pub(crate) fn window_border_overlay_style(theme: &Theme) -> container::Style {
         border: Border {
             width: 1.0,
             color: chrome_border_color(theme),
-            radius: BORDER_RADIUS.into(),
+            radius: style::WINDOW_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -52,7 +52,7 @@ pub(crate) fn status_bar_style(theme: &Theme) -> container::Style {
         border: Border {
             width: 0.0,
             color: Color::TRANSPARENT,
-            radius: border::Radius::default().bottom(BORDER_RADIUS),
+            radius: border::Radius::default().bottom(style::WINDOW_RADIUS),
         },
         ..container::Style::default()
     }
@@ -83,7 +83,7 @@ pub(crate) fn status_bar_version_style(
         background: None,
         text_color,
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::SMALL.radius.into(),
             ..Border::default()
         },
         ..button::Style::default()
@@ -109,7 +109,7 @@ pub(crate) fn session_empty_state_style(theme: &Theme) -> container::Style {
                 a: 0.08,
                 ..theme.extended_palette().background.base.text
             },
-            radius: BORDER_RADIUS.into(),
+            radius: style::CARD_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -145,7 +145,7 @@ pub(crate) fn session_list_item_container_style(
                 a: border_alpha,
                 ..palette.background.base.text
             },
-            radius: BORDER_RADIUS.into(),
+            radius: style::CARD_RADIUS.into(),
         },
         ..container::Style::default()
     }
@@ -163,7 +163,9 @@ pub(crate) fn session_action_button_style(
         IconButtonState::Inactive
     };
 
-    icon_button_style(theme, status, state)
+    let mut button = icon_button_style(theme, status, state);
+    button.border.radius = style::SMALL.radius.into();
+    button
 }
 
 pub(crate) fn session_action_icon_style(
@@ -220,7 +222,7 @@ pub(crate) fn session_list_status_dot_style(
     container::Style {
         background: Some(Background::Color(Color { a: alpha, ..color })),
         border: Border {
-            radius: BORDER_RADIUS.into(),
+            radius: style::SMALL.radius.into(),
             ..Border::default()
         },
         ..container::Style::default()

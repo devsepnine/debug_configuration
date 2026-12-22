@@ -1,6 +1,7 @@
 use crate::messages::Message;
 use crate::utils::{ICON_ADD, ICON_EXPORT, ICON_IMPORT, ICON_SAVE, ICON_SETTINGS};
 use crate::views::shared::{IconButtonState, icon_button_foreground, icon_tooltip};
+use crate::widgets::style;
 use iced::{
     Element, Length, Theme,
     widget::{Space, button, container, row, svg, text, tooltip},
@@ -22,7 +23,8 @@ pub fn view_toolbar() -> Element<'static, Message> {
         .spacing(5)
         .align_y(iced::Alignment::Center),
     )
-    .padding([5, 8])
+    .height(style::MEDIUM.height)
+    .padding(style::MEDIUM.padding)
     .on_press(Message::AddConfiguration)
     .style(crate::views::glass::secondary);
     let import_btn = toolbar_button("Import", ICON_IMPORT, Message::ImportConfigurations);
@@ -57,8 +59,8 @@ fn toolbar_button(
     .center_y(Length::Fill);
 
     let button = button(icon)
-        .width(28)
-        .height(28)
+        .width(style::MEDIUM.height)
+        .height(style::MEDIUM.height)
         .padding(0)
         .on_press(on_press)
         .style(|theme, status| crate::views::glass::navigation(theme, status, false));

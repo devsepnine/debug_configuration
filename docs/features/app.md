@@ -109,7 +109,7 @@
 
 - **Where**: 창 최상단 타이틀바, 창 가장자리 5px 리사이즈 영역
 - **Aliases**: 창 이동, 드래그 안 됨, 창 크기 조절, 최대화, 최소화, 닫기 버튼, 신호등 버튼, 터치 드래그 멈춤, title bar, resize, window freeze
-- **UI strings**: "Run/Debug Configuration Manager", "RUN / DEBUG"
+- **UI strings**: "Run/Debug Configuration Manager"
 - **Controls**: 닫기 → `Message::CloseWindow` / `handle_close_window`, 최소화 → `Message::MinimizeWindow` / `handle_minimize_window`, 최대화·복원 및 타이틀바 더블클릭 → `Message::ToggleWindowMaximize` / `handle_toggle_window_maximize`, 타이틀바 마우스 press → `Message::StartWindowDrag` / `handle_start_window_drag`, 터치 → `Message::TitleBarTouchDragStart` / `TitleBarTouchDragMove` / `TitleBarTouchDragEnd` (`handle_title_bar_touch_drag_start`, `handle_title_bar_touch_drag_move`), 가장자리 grip → `Message::ResizeWindow` / `handle_resize_window`
 - **Code path**:
   - UI: `src/app.rs` → `view_window_title_bar`, `view_window_control_button`, `view_window_resize_grips`, `view_window_resize_grip`; 위젯 `src/widgets/title_bar_drag.rs` → `TitleBarDragArea` (`on_mouse_press`, `on_double`, `on_touch_start`, `on_touch_move`, `on_touch_end`)
@@ -117,7 +117,7 @@
   - Data: 닫기·blur 시 창 크기/위치 저장 (`settings-persistence`)
 - **Tests**: `src/app.rs` → `title_bar_touch_drag_moves_window_by_finger_delta`, `title_bar_touch_drag_recurrence_is_stable_across_steps`, `title_bar_touch_drag_ignored_when_maximized`, `title_bar_touch_drag_move_bails_if_maximized_mid_drag`, `losing_focus_ends_stuck_touch_drag`, `window_moved_ignored_while_touch_dragging`
 - **Pitfalls**: Windows 터치로 타이틀바를 끌면 앱이 멈춤 → OS 모달 이동 루프가 터치 종료를 못 받음, 터치는 `window::move_to`로 직접 이동, source: `b35cdde`; macOS에서 가장자리 커서만 바뀌고 리사이즈 안 됨 → macOS는 grip을 깔지 않고 네이티브 리사이즈 사용, source: `e56c03c`; 최대화 상태에서 드래그·리사이즈가 안 됨 → 최대화 중에는 두 핸들러가 무시, source: `src/app.rs` → `handle_resize_window`; 창을 닫으면 실행 중 프로그램이 확인 없이 종료됨 → 닫기가 실행 중 세션의 cancel 플래그를 바로 세움, source: `src/app.rs` → `prepare_running_sessions_for_shutdown`
-- **Shares**: 창 스타일 `src/app/chrome.rs` → `window_chrome_style`, `window_border_overlay_style`. 창과 컨트롤은 `src/widgets/style.rs`의 `BORDER_RADIUS`를 공유한다.
+- **Shares**: 창 스타일 `src/app/chrome.rs` → `window_chrome_style`, `window_border_overlay_style`. 창과 컨트롤의 크기는 [화면 규격](../README.md#화면-규격)을 따른다.
 - **Related**: `main-view-tabs`, `settings-persistence`
 
 ### `status-bar`: 하단 상태바 한 줄 메시지와 버전 라벨
@@ -137,16 +137,16 @@
 
 ### `main-view-tabs`: 타이틀바의 Configurations / Sessions 화면 전환 탭
 
-- **Where**: 타이틀바 → RUN / DEBUG 옆 탭 2개 (Sessions 탭에 실행 중 점 표시)
-- **Aliases**: 화면 전환, 세션 화면, 구성 화면, 탭 전환, F1, F2, switch view, sessions tab, 빨간 점
+- **Where**: 타이틀바 왼쪽 탭 2개. 선택한 탭은 배경색으로 구분하고 Sessions 탭에는 실행 중인 세션 수를 표시한다.
+- **Aliases**: 화면 전환, 세션 화면, 구성 화면, 탭 전환, F1, F2, switch view, sessions tab, 세션 수 배지
 - **UI strings**: "Configurations", "Sessions"
 - **Controls**: "Configurations" (`ICON_CONFIGURATIONS`) / F1 → `Message::SwitchView(ViewMode::Configuration)`, "Sessions" (`ICON_SESSIONS`) / F2 → `Message::SwitchView(ViewMode::Sessions)`; 처리 `src/app.rs` → `update` 내 `Message::SwitchView` arm, 단축키 `nav_shortcut_message`
 - **Code path**:
-  - UI: `src/views/main_tabs.rs` → `view_main_tabs`, `view_main_tab_button`, `main_tab_icon`, `live_session_dot`; 배치 `src/app.rs` → `view_window_title_bar`
+  - UI: `src/views/main_tabs.rs` → `view_main_tabs`, `view_main_tab_button`. 배치와 세션 집계는 `src/app.rs` → `view_window_title_bar`, `running_session_count`
   - State / handler: `src/app.rs` → `current_view`; 실행 시 자동 전환 `handle_run_configuration` (`ViewMode::Sessions`)
   - Data: 없음 (현재 화면은 저장 안 됨)
-- **Tests**: `src/app.rs` → `nav_shortcut_f1_f2_switch_views`, `jump_to_workspace_switches_view_and_selects_tab`
-- **Pitfalls**: Sessions 탭의 점이 세션 종료 후에도 남음 → 점은 "실행 중"이 아니라 세션이 하나라도 있으면 표시 (`!self.sessions.is_empty()`), source: `src/app.rs` → `view_window_title_bar`; Cmd+F1이 안 먹음 → F1/F2는 수식키 없을 때만, source: `src/app.rs` → `nav_shortcut_message`
+- **Tests**: `src/app.rs` → `nav_shortcut_f1_f2_switch_views`, `jump_to_workspace_switches_view_and_selects_tab`, `header_counts_only_running_sessions`
+- **Pitfalls**: 종료된 세션이 목록에 남아 있어도 실행 중인 세션이 없으면 배지를 숨긴다. F1과 F2는 수식키 없이 눌러야 한다.
 - **Shares**: none
 - **Related**: `window-chrome`
 

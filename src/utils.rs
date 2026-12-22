@@ -145,19 +145,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bundled_faces_align_hangul_and_nerd_icons_to_terminal_cells() {
-        let bytes = crate::UI_FONT_BYTES;
-        let count = ttf_parser::fonts_in_collection(bytes).unwrap();
-        assert_eq!(count, 4);
-        for index in 0..count {
-            let face = ttf_parser::Face::parse(bytes, index).unwrap();
+    fn bundled_faces_align_hangul_and_powerline_symbols_to_terminal_cells() {
+        for bytes in crate::UI_FONT_FACES {
+            let face = ttf_parser::Face::parse(bytes, 0).unwrap();
             let advance = |ch| {
                 face.glyph_hor_advance(face.glyph_index(ch).unwrap())
                     .unwrap()
             };
             let cell = advance('M');
             assert_eq!(advance('한'), 2 * cell);
-            assert_eq!(advance('\u{f07b}'), cell);
+            assert_eq!(advance('\u{e0b0}'), cell);
         }
     }
 

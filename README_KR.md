@@ -103,7 +103,7 @@ Rust와 iced GUI 프레임워크로 개발되었으며, 여러 프로그램 실�
 
 ### UI 특징
 - Catppuccin Mocha 테마
-- UI와 터미널에 JetBrainsMonoHangul Nerd Font Mono 내장
+- UI와 터미널에 Sarasa Fixed K Unhinted 내장
 - 터미널 스타일 출력
 - 커스텀 윈도우 타이틀바와 둥근 윈도우 크롬
 - 툴바, 세션, Pane 버튼의 통일된 아이콘 스타일

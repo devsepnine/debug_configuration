@@ -57,13 +57,31 @@ debug_configuration/
 │       ├── pane_layout.rs          # Pane/WorkspaceTab 레이아웃 상태 (pane_grid 상태와 동기화)
 │       └── pane_grid/              # 커스텀 pane_grid 위젯 (분할/드래그/리사이즈)
 ├── assets/                  # SVG 아이콘 (mingcute, remix icon)
-├── fonts/                   # JetBrainsMonoHangul Nerd Font Mono 폰트
+├── fonts/                   # Sarasa Fixed K Unhinted 폰트
 ├── packaging/               # 플랫폼별 패키징 리소스 (아이콘, .desktop, License)
 ├── scripts/                 # 릴리스 패키징 스크립트 (Windows/Linux/macOS)
 ├── .github/workflows/       # CI/CD (build / release / checksum)
 ├── docs/                    # 프로젝트 문서
 └── Cargo.toml               # 의존성 및 메타데이터
 ```
+
+## 화면 규격
+
+크기는 논리 픽셀 기준이다. `src/widgets/style.rs`에서 규격을 관리한다.
+여백 값이 두 개면 상하와 좌우 순서다.
+
+| 대상 | 높이 | 안쪽 여백 | 모서리 반경 |
+|---|---:|---:|---:|
+| 목록 동작, 터미널 도구 | 24 | 4, 6 | 4 |
+| 탭, 일반 버튼 | 28 | 5, 8 | 6 |
+| 편집기 입력란 | 글자 높이에 맞춤 | 7, 10 | 6 |
+| 주요 실행 버튼 | 36 | 8, 14 | 8 |
+| 목록 카드 | 내용에 맞춤 | 8 | 8 |
+| 패널 | 가용 영역 | 12 | 10 |
+| 창 본문, 대화상자 | 가용 영역 | 16 | 12 |
+
+아이콘 전용 버튼은 정사각형 안에 아이콘을 가운데 놓는다. 탭 안의 닫기 버튼과 이름 편집란은 탭 높이 안에 맞춘다.
+상태 점은 원형으로 유지한다. 제목 표시줄과 상태 표시줄은 창에 닿는 모서리만 둥글게 처리한다.
 
 ## 주요 컴포넌트
 

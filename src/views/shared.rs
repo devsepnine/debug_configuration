@@ -1,5 +1,5 @@
 use crate::messages::Message;
-use crate::widgets::style::BORDER_RADIUS;
+use crate::widgets::style;
 use iced::{
     Background, Border, Color, Shadow, Theme,
     widget::{button, container, text},
@@ -60,7 +60,7 @@ pub(crate) fn chrome_border_color(theme: &Theme) -> Color {
 
 pub fn icon_tooltip(label: &'static str) -> iced::widget::Container<'static, Message> {
     container(text(label).size(12))
-        .padding([5, 8])
+        .padding(style::MEDIUM.padding)
         .style(icon_tooltip_style)
 }
 
@@ -76,7 +76,7 @@ fn icon_tooltip_style(theme: &Theme) -> container::Style {
                 a: 0.18,
                 ..palette.background.base.text
             },
-            radius: BORDER_RADIUS.into(),
+            radius: style::MEDIUM.radius.into(),
         },
         shadow: Shadow {
             color: Color {

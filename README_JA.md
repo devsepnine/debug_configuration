@@ -106,7 +106,7 @@ Rust と iced GUI フレームワークで開発されたクロスプラット�
 
 ### UI の特徴
 - Catppuccin Mocha テーマ
-- UI とターミナルに JetBrainsMonoHangul Nerd Font Mono を同梱
+- UI とターミナルに Sarasa Fixed K Unhinted を同梱
 - ターミナル風の出力
 - カスタムウィンドウタイトルバーと丸みのあるウィンドウクロム
 - ツールバー、セッション、ペインで統一されたアイコンボタン

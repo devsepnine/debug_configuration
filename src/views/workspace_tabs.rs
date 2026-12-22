@@ -3,7 +3,7 @@ use crate::utils::{ICON_ADD, ICON_CLOSE};
 use crate::views::glass;
 use crate::views::shared::{IconButtonState, icon_button_foreground, icon_button_style};
 use crate::widgets::pane_layout::WorkspaceTab;
-use crate::widgets::style::{self, BORDER_RADIUS};
+use crate::widgets::style;
 use iced::{
     Alignment, Element, Length, Theme,
     widget::{Space, button, container, mouse_area, row, scrollable, svg, text, text_input},
@@ -22,7 +22,7 @@ pub fn view_workspace_tab_bar<'a>(
     editing_tab_name: Option<&'a (usize, String)>,
 ) -> Element<'a, Message> {
     let mut tabs_row = row![]
-        .height(32)
+        .height(style::MEDIUM.height)
         .spacing(6)
         .padding(0)
         .align_y(Alignment::Center);
@@ -42,7 +42,7 @@ pub fn view_workspace_tab_bar<'a>(
 
         let tab_button = button(tab_content)
             .height(Length::Fill)
-            .padding([0, 12])
+            .padding([0, style::MEDIUM.padding[1]])
             .style(move |theme: &Theme, status| {
                 glass::navigation(theme, status, index == selected_index)
             })
@@ -86,7 +86,7 @@ fn view_add_tab_button() -> Element<'static, Message> {
     .center_y(Length::Fill);
 
     button(add_icon)
-        .width(32)
+        .width(style::MEDIUM.height)
         .height(Length::Fill)
         .padding(0)
         .style(add_tab_button_style)
@@ -105,6 +105,7 @@ fn view_tab_label<'a>(
         return text_input("Tab name", current_value)
             .size(12)
             .style(glass::input)
+            .padding([2, 4])
             .width(Length::Fixed(100.0))
             .on_input(Message::TabNameInputChanged)
             .on_submit(Message::FinishEditingTabName)
@@ -163,7 +164,7 @@ fn add_icon_style(theme: &Theme, _status: svg::Status) -> svg::Style {
 
 fn close_button_style(theme: &Theme, status: button::Status) -> button::Style {
     let mut style = button::subtle(theme, status);
-    style.border.radius = BORDER_RADIUS.into();
+    style.border.radius = style::SMALL.radius.into();
     style
 }
 
